@@ -64,14 +64,16 @@ def build_yandex_headers(
     *,
     disable_data_logging: bool = True,
     include_content_type: bool = True,
+    include_openai_project: bool = False,
 ) -> dict[str, str]:
     """Construct standard headers for Yandex AI Studio HTTP endpoints."""
     clean_folder = folder_id.strip()
     headers: dict[str, str] = {
         "Authorization": format_auth_header(api_key),
         "x-folder-id": clean_folder,
-        "OpenAI-Project": clean_folder,
     }
+    if include_openai_project:
+        headers["OpenAI-Project"] = clean_folder
     if include_content_type:
         headers["Content-Type"] = "application/json"
     if disable_data_logging:
@@ -106,6 +108,7 @@ async def async_validate_credentials_and_fetch_models(
         clean_folder,
         disable_data_logging=disable_data_logging,
         include_content_type=False,
+        include_openai_project=True,
     )
     session = async_get_clientsession(hass)
     last_err: Exception | None = None
@@ -225,6 +228,13 @@ def _normalize_image_bytes(
     return raw_bytes, detected_mime
 
 
+def read_and_normalize_image_path(
+    path: Path, mime_hint: str = "image/jpeg"
+) -> tuple[bytes, str]:
+    """Read an attachment image path and normalize size/format for Yandex Vision."""
+    return _normalize_image_bytes(path.read_bytes(), mime_hint)
+
+
 def _read_local_image_sync(hass_config_dir: str, raw_path: str) -> tuple[bytes, str]:
     """Read and normalize a local image file from allowed HA directories."""
     p = Path(raw_path).expanduser().resolve()
@@ -258,13 +268,35 @@ async def async_load_image_source(
                         resp.status,
                     )
                     return None
-                mime = (resp.headers.get("Content-Type") or "image/jpeg").split(";")[0]
-                raw = await resp.read()
+                content_len = resp.headers.get("Content-Length")
+                if content_len and content_len.isdigit() and int(content_len) > 15_000_000:
+                    _LOGGER.warning(
+                        "Chat image Content-Length too large (>15MB): %s", content_len
+                    )
+                    return None
+                mime = (
+                    (resp.headers.get("Content-Type") or "image/jpeg")
+                    .split(";")[0]
+                    .strip()
+                    .lower()
+                )
+                raw = await resp.content.read(15_000_001)
                 if len(raw) > 15_000_000:
-                    _LOGGER.warning("Chat image too large (>15MB): %s", len(raw))
+                    _LOGGER.warning("Chat image stream exceeded 15MB limit")
+                    return None
+                if not mime.startswith("image/") and not raw.startswith(
+                    (b"\xff\xd8", b"\x89PNG\r\n\x1a\n", b"GIF8", b"RIFF")
+                ):
+                    _LOGGER.warning(
+                        "URL %s did not return an image (Content-Type: %s)",
+                        clean_src[:80],
+                        mime,
+                    )
                     return None
                 return await hass.async_add_executor_job(
-                    _normalize_image_bytes, raw, mime
+                    _normalize_image_bytes,
+                    raw,
+                    mime if mime.startswith("image/") else "image/jpeg",
                 )
 
         config_dir = hass.config.config_dir if hasattr(hass, "config") else "/config"
@@ -383,10 +415,16 @@ async def async_yandex_web_search(
         "input": clean_query,
         "tools": [{"type": "web_search"}],
     }
+    responses_headers = build_yandex_headers(
+        api_key,
+        folder_id,
+        disable_data_logging=disable_data_logging,
+        include_openai_project=True,
+    )
     try:
         async with session.post(
             RESPONSES_URL,
-            headers=headers,
+            headers=responses_headers,
             json=responses_payload,
             timeout=aiohttp.ClientTimeout(total=40),
         ) as resp:

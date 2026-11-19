@@ -51,14 +51,28 @@ class YandexAIConversationEntity(
         """Return a list of supported languages."""
         return MATCH_ALL
 
+    def _is_primary_conversation_subentry(self) -> bool:
+        """Return True if this entity belongs to the first conversation subentry."""
+        first_conv = next(
+            (
+                sub.subentry_id
+                for sub in self.entry.subentries.values()
+                if sub.subentry_type == "conversation"
+            ),
+            None,
+        )
+        return first_conv == self.subentry.subentry_id
+
     async def async_added_to_hass(self) -> None:
         """When entity is added to Home Assistant."""
         await super().async_added_to_hass()
-        conversation.async_set_agent(self.hass, self.entry, self)
+        if self._is_primary_conversation_subentry():
+            conversation.async_set_agent(self.hass, self.entry, self)
 
     async def async_will_remove_from_hass(self) -> None:
         """When entity will be removed from Home Assistant."""
-        conversation.async_unset_agent(self.hass, self.entry)
+        if self._is_primary_conversation_subentry():
+            conversation.async_unset_agent(self.hass, self.entry)
         await super().async_will_remove_from_hass()
 
     async def _async_handle_message(

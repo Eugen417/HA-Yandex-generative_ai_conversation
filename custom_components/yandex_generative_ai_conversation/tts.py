@@ -53,6 +53,8 @@ from .helpers import build_yandex_headers
 _LOGGER = logging.getLogger(__name__)
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…\n])\s+")
+_MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)")
+_RAW_URL_RE = re.compile(r"https?://\S+")
 _MARKDOWN_CLEAN_RE = re.compile(r"[*_`~]+")
 
 
@@ -99,8 +101,10 @@ def _build_streaming_wav_header(sample_rate: int) -> bytes:
 
 
 def _clean_tts_sentence(text: str) -> str:
-    """Strip markdown emphasis tokens so TTS does not read formatting aloud."""
-    return _MARKDOWN_CLEAN_RE.sub("", text).strip()
+    """Strip markdown emphasis and raw URLs so TTS does not read URLs aloud."""
+    cleaned = _MARKDOWN_LINK_RE.sub(r"\1", text)
+    cleaned = _RAW_URL_RE.sub("", cleaned)
+    return _MARKDOWN_CLEAN_RE.sub("", cleaned).strip()
 
 V1_VOICE_EMOTIONS: dict[str, set[str]] = {
     "alena": {"neutral", "good"},
@@ -321,7 +325,7 @@ class YandexTTSEntity(TextToSpeechEntity, YandexAIBaseLLMEntity):
                             f"{DOMAIN}_usage_{self.subentry.subentry_id}",
                             {
                                 "chars": chars,
-                                "cost_rub": chars * 1.32 / 1000.0,
+                                "cost_rub": chars * TTS_GENERAL_COST_PER_1K_CHARS / 1000.0,
                                 "model": voice,
                             },
                         )

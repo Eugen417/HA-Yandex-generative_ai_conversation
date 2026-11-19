@@ -164,5 +164,24 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "tokens_used": {
+        "name": "Потрачено токенов"
+      },
+      "images_generated": {
+        "name": "Сгенерировано изображений"
+      },
+      "characters_synthesized": {
+        "name": "Озвучено символов"
+      },
+      "requests_recognized": {
+        "name": "Распознано запросов"
+      },
+      "estimated_cost": {
+        "name": "Затраты"
+      }
+    }
   }
 }

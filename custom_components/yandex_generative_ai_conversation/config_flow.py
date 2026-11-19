@@ -604,6 +604,7 @@ def _yandex_config_option_schema(
             SelectOptionDict(label="Zhanar (kk-KK)", value="zhanar"),
             SelectOptionDict(label="Nigora (uz-UZ)", value="nigora"),
             SelectOptionDict(label="Zamira (uz-UZ)", value="zamira"),
+            SelectOptionDict(label="Lola (uz-UZ)", value="lola"),
             SelectOptionDict(label="Yulduz (uz-UZ)", value="yulduz"),
             SelectOptionDict(label="Naomi (he-IL)", value="naomi"),
         ]

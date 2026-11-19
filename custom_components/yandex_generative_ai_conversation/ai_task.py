@@ -1,10 +1,9 @@
 """AI Task integration for Yandex AI Studio."""
 
-import asyncio
 import base64
 from json import JSONDecodeError
 import logging
-from typing import Any, override
+from typing import override
 
 import aiohttp
 
@@ -22,10 +21,10 @@ from .const import (
     CONF_RECOMMENDED,
     DEFAULT_CHAT_MODEL,
     DEFAULT_IMAGE_MODEL,
-    DEFAULT_VISION_MODEL,
     DOMAIN,
+    IMAGE_GENERATION_COST_RUB,
 )
-from .entity import YandexAIBaseLLMEntity, estimate_model_cost_rub
+from .entity import YandexAIBaseLLMEntity
 from .helpers import build_yandex_headers
 
 _LOGGER = logging.getLogger(__name__)
@@ -71,20 +70,22 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
         task: ai_task.GenDataTask,
         chat_log: conversation.ChatLog,
     ) -> ai_task.GenDataTaskResult:
-        """Handle a generate data task (including multimodal image/camera analysis)."""
-        last_msg = chat_log.content[-1] if chat_log.content else None
-        if (
-            isinstance(last_msg, conversation.UserContent)
-            and getattr(last_msg, "attachments", None)
+        """Handle a generate data task (including structured output, search, and camera Vision)."""
+        for item in chat_log.content:
+            if isinstance(item, conversation.UserContent):
+                for att in getattr(item, "attachments", None) or []:
+                    if not str(getattr(att, "mime_type", "")).startswith("image/"):
+                        raise HomeAssistantError(
+                            f"Поддерживаются только изображения (получен {att.mime_type})"
+                        )
+
+        await self._async_handle_chat_log(chat_log, task.structure)
+        if not chat_log.content or not isinstance(
+            chat_log.content[-1], conversation.AssistantContent
         ):
-            text = await self._async_analyze_attachments(last_msg, chat_log)
-        else:
-            await self._async_handle_chat_log(chat_log, task.structure)
-            if not chat_log.content or not isinstance(
-                chat_log.content[-1], conversation.AssistantContent
-            ):
-                raise HomeAssistantError("Failed to get response from Yandex AI Studio")
-            text = (chat_log.content[-1].content or "").strip()
+            raise HomeAssistantError("Failed to get response from Yandex AI Studio")
+        text = (chat_log.content[-1].content or "").strip()
+
         if not task.structure:
             return ai_task.GenDataTaskResult(
                 conversation_id=chat_log.conversation_id,
@@ -109,153 +110,6 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
             conversation_id=chat_log.conversation_id,
             data=data,
         )
-
-    async def _async_analyze_attachments(
-        self,
-        user_message: conversation.UserContent,
-        chat_log: conversation.ChatLog,
-    ) -> str:
-        """Analyze image/camera attachments using Yandex AI Studio Vision model (Gemma 3 27B)."""
-        content_parts: list[dict[str, Any]] = [
-            {"type": "text", "text": user_message.content or "Опиши это изображение."}
-        ]
-        for attachment in user_message.attachments or []:
-            if not str(attachment.mime_type).startswith("image/"):
-                raise HomeAssistantError(
-                    f"Поддерживаются только изображения (получен {attachment.mime_type})"
-                )
-            img_bytes = await self.hass.async_add_executor_job(
-                attachment.path.read_bytes
-            )
-            b64_img = base64.b64encode(img_bytes).decode("utf-8")
-            content_parts.append(
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:{attachment.mime_type};base64,{b64_img}"},
-                }
-            )
-
-        headers = build_yandex_headers(
-            self.api_key,
-            self.folder_id,
-            disable_data_logging=self.disable_data_logging,
-        )
-
-        vision_candidates = [
-            f"gpt://{self.folder_id}/{DEFAULT_VISION_MODEL}",
-            f"gpt://{self.folder_id}/qwen3.6-35b-a3b/latest",
-            f"gpt://{self.folder_id}/deepseek-v4.1-flash",
-            f"gpt://{self.folder_id}/gemma-3-27b-it/latest",
-            f"gpt://{self.folder_id}/gemma-3-27b-it",
-            f"gpt://{self.folder_id}/aliceai-llm",
-        ]
-
-        try:
-            session = async_get_clientsession(self.hass)
-            if True:
-                try:
-                    async with session.get(
-                        "https://ai.api.cloud.yandex.net/v1/models",
-                        headers=headers,
-                        timeout=aiohttp.ClientTimeout(total=15),
-                    ) as models_resp:
-                        if models_resp.status == 200:
-                            models_json = await models_resp.json()
-                            available_ids = [
-                                str(m.get("id"))
-                                for m in models_json.get("data", [])
-                                if m.get("id")
-                            ]
-                            _LOGGER.info(
-                                "Yandex AI Studio available /v1/models: %s",
-                                available_ids,
-                            )
-                            for mid in available_ids:
-                                if any(
-                                    k in mid.lower()
-                                    for k in ("vl", "vision", "gemma", "qwen3.6")
-                                ) and mid not in vision_candidates:
-                                    vision_candidates.insert(0, mid)
-                except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug("Failed to query /v1/models: %s", err)
-                last_status = 0
-                last_err = ""
-                res_data: dict[str, Any] | None = None
-                used_model = DEFAULT_VISION_MODEL
-
-                for candidate_uri in vision_candidates:
-                    payload = {
-                        "model": candidate_uri,
-                        "messages": [{"role": "user", "content": content_parts}],
-                        "stream": False,
-                    }
-                    async with session.post(
-                        "https://ai.api.cloud.yandex.net/v1/chat/completions",
-                        headers=headers,
-                        json=payload,
-                        timeout=aiohttp.ClientTimeout(total=60),
-                    ) as resp:
-                        if resp.status == 200:
-                            res_data = await resp.json()
-                            used_model = candidate_uri.removeprefix(
-                                f"gpt://{self.folder_id}/"
-                            )
-                            break
-                        last_status = resp.status
-                        last_err = await resp.text()
-                        _LOGGER.debug(
-                            "Vision candidate %s returned %s: %s",
-                            candidate_uri,
-                            last_status,
-                            last_err,
-                        )
-
-                if res_data is None:
-                    raise HomeAssistantError(
-                        f"Yandex Vision Error ({last_status}): {last_err}"
-                    )
-
-                choices = res_data.get("choices", [])
-                if not choices:
-                    raise HomeAssistantError("Пустой ответ от Yandex Vision")
-                reply_text = (
-                    choices[0].get("message", {}).get("content") or ""
-                ).strip()
-
-                usage = res_data.get("usage", {})
-                in_tokens = int(usage.get("prompt_tokens", 0) or 0)
-                out_tokens = int(usage.get("completion_tokens", 0) or 0)
-                tot_tokens = int(
-                    usage.get("total_tokens", 0) or (in_tokens + out_tokens)
-                )
-                if self.hass is not None and tot_tokens:
-                    async_dispatcher_send(
-                        self.hass,
-                        f"{DOMAIN}_usage_{self.subentry.subentry_id}",
-                        {
-                            "tokens": tot_tokens,
-                            "input_tokens": in_tokens,
-                            "output_tokens": out_tokens,
-                            "cost_rub": estimate_model_cost_rub(
-                                used_model, in_tokens, out_tokens
-                            ),
-                            "model": used_model,
-                        },
-                    )
-
-                chat_log.async_add_assistant_content_without_tools(
-                    conversation.AssistantContent(
-                        agent_id=self.entity_id,
-                        content=reply_text,
-                    )
-                )
-                return reply_text
-        except HomeAssistantError:
-            raise
-        except Exception as err:
-            raise HomeAssistantError(f"Vision analysis error: {err}") from err
-
-
 
     @override
     async def _async_generate_image(
@@ -291,6 +145,7 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
             self.api_key,
             self.folder_id,
             disable_data_logging=self.disable_data_logging,
+            include_openai_project=True,
         )
 
         payload = {
@@ -333,7 +188,7 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
                         f"{DOMAIN}_usage_{self.subentry.subentry_id}",
                         {
                             "images": 1,
-                            "cost_rub": 2.23,
+                            "cost_rub": IMAGE_GENERATION_COST_RUB,
                             "model": image_model,
                         },
                     )

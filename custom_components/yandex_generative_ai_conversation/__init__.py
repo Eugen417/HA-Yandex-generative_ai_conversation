@@ -36,9 +36,11 @@ from .const import (
     PLATFORMS,
     RECOMMENDED_AI_TASK_IMAGE_OPTIONS,
     RECOMMENDED_AI_TASK_OPTIONS,
+    RECOMMENDED_CONVERSATION_OPTIONS,
     RECOMMENDED_MAX_TOKENS,
     RECOMMENDED_STT_OPTIONS,
     RECOMMENDED_TEMPERATURE,
+    RECOMMENDED_TTS_OPTIONS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,6 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             llm_apis = [llm.LLM_API_ASSIST]
 
         conv_opts = {
+            **RECOMMENDED_CONVERSATION_OPTIONS,
             CONF_LLM_HASS_API: llm_apis,
             CONF_CHAT_MODEL: entry.options.get(CONF_CHAT_MODEL, DEFAULT_CHAT_MODEL),
             CONF_PROMPT: entry.options.get(CONF_PROMPT, DEFAULT_PROMPT),
@@ -122,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if "tts" not in existing_types:
         tts_opts = {
+            **RECOMMENDED_TTS_OPTIONS,
             CONF_TTS_VOICE: entry.options.get(CONF_TTS_VOICE, DEFAULT_TTS_VOICE),
             CONF_TTS_EMOTION: entry.options.get(CONF_TTS_EMOTION, DEFAULT_TTS_EMOTION),
             CONF_TTS_SPEED: entry.options.get(CONF_TTS_SPEED, DEFAULT_TTS_SPEED),

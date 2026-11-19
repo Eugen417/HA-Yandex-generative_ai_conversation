@@ -68,6 +68,7 @@ from .helpers import (
     build_model_uri,
     build_yandex_headers,
     extract_inline_image_tags,
+    read_and_normalize_image_path,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -300,11 +301,13 @@ async def _async_build_chat_messages(
     *,
     web_search_enabled: bool = False,
     image_search_enabled: bool = False,
+    image_cache: dict[str, tuple[bytes, str]] | None = None,
 ) -> tuple[list[dict[str, Any]], bool, bytes | None]:
     """Convert ChatLog.content into OpenAI-compatible Yandex Chat messages."""
     messages: list[dict[str, Any]] = []
     has_images = False
     latest_image_bytes: bytes | None = None
+    cache = image_cache if image_cache is not None else {}
 
     last_user_idx = 0
     for idx, item in enumerate(chat_contents):
@@ -336,14 +339,24 @@ async def _async_build_chat_messages(
 
             loaded_images: list[tuple[bytes, str]] = []
             for att in image_attachments:
-                img_bytes = await hass.async_add_executor_job(att.path.read_bytes)
-                loaded_images.append((img_bytes, str(att.mime_type)))
+                cache_key = f"att:{att.path}"
+                if cache_key not in cache:
+                    cache[cache_key] = await hass.async_add_executor_job(
+                        read_and_normalize_image_path,
+                        att.path,
+                        str(att.mime_type),
+                    )
+                loaded_images.append(cache[cache_key])
 
             if idx == last_user_idx:
                 for src in inline_sources:
-                    loaded = await async_load_image_source(hass, src)
-                    if loaded is not None:
-                        loaded_images.append(loaded)
+                    cache_key = f"inline:{src}"
+                    if cache_key not in cache:
+                        loaded = await async_load_image_source(hass, src)
+                        if loaded is not None:
+                            cache[cache_key] = loaded
+                    if cache_key in cache:
+                        loaded_images.append(cache[cache_key])
 
             if loaded_images:
                 has_images = True
@@ -526,6 +539,7 @@ class YandexAIBaseLLMEntity(Entity):
                             f"{DOMAIN}_usage_{self.subentry.subentry_id}",
                             {
                                 "tokens": 0,
+                                "search_call": True,
                                 "cost_rub": WEB_SEARCH_COST_RUB,
                                 "model": f"{model_name} + image_search",
                             },
@@ -547,6 +561,7 @@ class YandexAIBaseLLMEntity(Entity):
                         f"{DOMAIN}_usage_{self.subentry.subentry_id}",
                         {
                             "tokens": 0,
+                            "search_call": True,
                             "cost_rub": WEB_SEARCH_COST_RUB,
                             "model": f"{model_name} + web_search",
                         },
@@ -672,6 +687,23 @@ class YandexAIBaseLLMEntity(Entity):
                                 yield {"role": "assistant"}
                             collected_parts.append(text_piece)
                             yield {"content": text_piece}
+
+                if not done and byte_buf.strip():
+                    tail_line = byte_buf.decode("utf-8", errors="replace").strip()
+                    _, text_piece, thinking_piece = self._parse_sse_event_line(
+                        tail_line, tool_buffer, usage_info
+                    )
+                    if thinking_piece and _SUPPORTS_THINKING_CONTENT:
+                        if not started_msg:
+                            started_msg = True
+                            yield {"role": "assistant"}
+                        yield {"thinking_content": thinking_piece}
+                    if text_piece:
+                        if not started_msg:
+                            started_msg = True
+                            yield {"role": "assistant"}
+                        collected_parts.append(text_piece)
+                        yield {"content": text_piece}
 
                 ha_inputs: list[llm.ToolInput] = []
                 for tc in tool_buffer.build():
@@ -852,17 +884,21 @@ class YandexAIBaseLLMEntity(Entity):
             self.api_key,
             self.folder_id,
             disable_data_logging=self.disable_data_logging,
+            include_openai_project=True,
         )
         internal_turn_messages: list[dict[str, Any]] = []
         replace_trailing_assistant = False
+        image_cache: dict[str, tuple[bytes, str]] = {}
 
         for _iteration in range(MAX_TOOL_ITERATIONS):
+            is_final_iteration = _iteration == MAX_TOOL_ITERATIONS - 1
             base_messages, has_images, latest_image_bytes = (
                 await _async_build_chat_messages(
                     self.hass,
                     chat_log.content,
                     web_search_enabled=web_search_enabled,
                     image_search_enabled=image_search_enabled,
+                    image_cache=image_cache,
                 )
             )
             if (
@@ -873,20 +909,35 @@ class YandexAIBaseLLMEntity(Entity):
                 base_messages.pop()
             messages = [*base_messages, *internal_turn_messages]
 
+            turn_tools = (
+                [
+                    t
+                    for t in tools
+                    if not is_final_iteration
+                    or t.get("function", {}).get("name") not in INTERNAL_SEARCH_TOOLS
+                ]
+            )
+            if (
+                not is_final_iteration
+                and image_search_enabled
+                and latest_image_bytes is not None
+                and IMAGE_SEARCH_TOOL_NAME not in seen_names
+            ):
+                turn_tools.append(IMAGE_SEARCH_TOOL_SPEC)
+
             effective_model = model_name
             if has_images and not any(
                 tag in effective_model.lower()
                 for tag in ("qwen3.6", "deepseek-v4.1", "gemma", "vl")
             ):
                 effective_model = DEFAULT_VISION_MODEL
-
-            turn_tools = list(tools)
-            if (
-                image_search_enabled
-                and latest_image_bytes is not None
-                and IMAGE_SEARCH_TOOL_NAME not in seen_names
-            ):
-                turn_tools.append(IMAGE_SEARCH_TOOL_SPEC)
+            elif "gemma" in effective_model.lower() and turn_tools:
+                _LOGGER.debug(
+                    "Switching from %s to %s because tools are enabled",
+                    effective_model,
+                    DEFAULT_VISION_MODEL,
+                )
+                effective_model = DEFAULT_VISION_MODEL
 
             payload: dict[str, Any] = {
                 "model": build_model_uri(self.folder_id, effective_model, "gpt"),
@@ -935,10 +986,11 @@ class YandexAIBaseLLMEntity(Entity):
                         "role": "assistant",
                         "tool_calls": search_calls,
                     }
-                    if spoken_text:
+                    if spoken_text and not had_ha_tools:
                         assistant_search_msg["content"] = spoken_text
-                        if not had_ha_tools:
-                            replace_trailing_assistant = True
+                        replace_trailing_assistant = True
+                    elif had_ha_tools:
+                        replace_trailing_assistant = False
                     search_results = await self._async_run_web_search_calls(
                         search_calls, effective_model, latest_image_bytes
                     )

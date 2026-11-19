@@ -164,6 +164,25 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "tokens_used": {
+        "name": "Tokens used"
+      },
+      "images_generated": {
+        "name": "Images generated"
+      },
+      "characters_synthesized": {
+        "name": "Characters synthesized"
+      },
+      "requests_recognized": {
+        "name": "Requests recognized"
+      },
+      "estimated_cost": {
+        "name": "Estimated cost"
+      }
+    }
   }
 }
 

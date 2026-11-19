@@ -79,7 +79,7 @@ class YandexSubentryUsageSensor(RestoreSensor):
 
         stype = subentry.subentry_type
         if stype in ("conversation", "ai_task_data"):
-            self._attr_name = "Потрачено токенов"
+            self._attr_translation_key = "tokens_used"
             self._attr_native_unit_of_measurement = "tokens"
             self._attr_icon = "mdi:counter"
             self._extra_attrs.update(
@@ -87,18 +87,19 @@ class YandexSubentryUsageSensor(RestoreSensor):
                     "input_tokens": 0,
                     "output_tokens": 0,
                     "last_request_tokens": 0,
+                    "search_calls_count": 0,
                 }
             )
         elif stype == "ai_task_image":
-            self._attr_name = "Сгенерировано изображений"
+            self._attr_translation_key = "images_generated"
             self._attr_native_unit_of_measurement = "img"
             self._attr_icon = "mdi:image-multiple"
         elif stype == "tts":
-            self._attr_name = "Озвучено символов"
+            self._attr_translation_key = "characters_synthesized"
             self._attr_native_unit_of_measurement = "chars"
             self._attr_icon = "mdi:script-text-outline"
         else:
-            self._attr_name = "Распознано запросов"
+            self._attr_translation_key = "requests_recognized"
             self._attr_native_unit_of_measurement = "req"
             self._attr_icon = "mdi:microphone-message"
 
@@ -134,6 +135,7 @@ class YandexSubentryUsageSensor(RestoreSensor):
                 "input_tokens",
                 "output_tokens",
                 "last_request_tokens",
+                "search_calls_count",
                 "last_model",
             ):
                 if key in last_state.attributes:
@@ -150,6 +152,15 @@ class YandexSubentryUsageSensor(RestoreSensor):
     @callback
     def _handle_usage_event(self, data: dict[str, Any]) -> None:
         """Update usage counters when a request finishes."""
+        if data.get("search_call"):
+            self._extra_attrs["search_calls_count"] = (
+                int(self._extra_attrs.get("search_calls_count", 0)) + 1
+            )
+            if "model" in data:
+                self._extra_attrs["last_model"] = data["model"]
+            self.async_write_ha_state()
+            return
+
         increment = int(
             data.get("tokens")
             or data.get("images")
@@ -179,7 +190,7 @@ class YandexSubentryCostSensor(RestoreSensor):
     """Sensor tracking estimated cost in RUB for a subentry."""
 
     _attr_has_entity_name = True
-    _attr_name = "Затраты"
+    _attr_translation_key = "estimated_cost"
     _attr_native_unit_of_measurement = "RUB"
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_state_class = SensorStateClass.TOTAL

@@ -29,6 +29,7 @@ from .const import (
     DEFAULT_STT_MODEL,
     DOMAIN,
     STT_LANGUAGES,
+    STT_REQUEST_COST_RUB,
 )
 from .entity import YandexAIBaseLLMEntity
 from .helpers import build_yandex_headers
@@ -54,6 +55,22 @@ _SHORT_LANG_MAP = {
     "sv": "sv-SE",
     "uz": "uz-UZ",
 }
+
+
+def _strip_wav_header_if_present(audio_data: bytes) -> bytes:
+    """Strip RIFF/WAVE header if raw WAV container bytes are passed to lpcm."""
+    if len(audio_data) < 44 or audio_data[:4] != b"RIFF" or audio_data[8:12] != b"WAVE":
+        return audio_data
+    offset = 12
+    total_len = len(audio_data)
+    while offset + 8 <= total_len:
+        chunk_id = audio_data[offset : offset + 4]
+        chunk_size = int.from_bytes(audio_data[offset + 4 : offset + 8], "little")
+        offset += 8
+        if chunk_id == b"data":
+            return audio_data[offset:]
+        offset += chunk_size + (chunk_size & 1)
+    return audio_data[44:]
 
 
 async def async_setup_entry(
@@ -154,6 +171,7 @@ class YandexSTTEntity(SpeechToTextEntity, YandexAIBaseLLMEntity):
         }
         if format_param == "lpcm":
             params["sampleRateHertz"] = sample_rate
+            audio_data = _strip_wav_header_if_present(audio_data)
 
         try:
             session = async_get_clientsession(self.hass)
@@ -174,7 +192,7 @@ class YandexSTTEntity(SpeechToTextEntity, YandexAIBaseLLMEntity):
                                 f"{DOMAIN}_usage_{self.subentry.subentry_id}",
                                 {
                                     "requests": 1,
-                                    "cost_rub": 0.15,
+                                    "cost_rub": STT_REQUEST_COST_RUB,
                                     "model": topic,
                                 },
                             )

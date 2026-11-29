@@ -488,7 +488,9 @@ class YandexTTSEntity(TextToSpeechEntity, YandexAIBaseLLMEntity):
             if resp.status != 200:
                 err_text = await resp.text()
                 raise HomeAssistantError(
-                    f"Yandex TTS v1 stream failed ({resp.status}): {err_text}"
+                    translation_domain=DOMAIN,
+                    translation_key="tts_stream_error",
+                    translation_placeholders={"details": f"v1 HTTP {resp.status}: {err_text[:200]}"},
                 )
             carry = b""
             async for chunk in resp.content.iter_chunked(4096):
@@ -539,7 +541,9 @@ class YandexTTSEntity(TextToSpeechEntity, YandexAIBaseLLMEntity):
             if resp.status != 200:
                 err_text = await resp.text()
                 raise HomeAssistantError(
-                    f"Yandex TTS v3 stream failed ({resp.status}): {err_text}"
+                    translation_domain=DOMAIN,
+                    translation_key="tts_stream_error",
+                    translation_placeholders={"details": f"v3 HTTP {resp.status}: {err_text[:200]}"},
                 )
             byte_buf = b""
             carry = b""

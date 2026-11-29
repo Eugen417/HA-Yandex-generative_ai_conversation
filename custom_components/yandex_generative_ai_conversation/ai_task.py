@@ -25,7 +25,7 @@ from .const import (
     IMAGE_GENERATION_COST_RUB,
 )
 from .entity import YandexAIBaseLLMEntity
-from .helpers import build_yandex_headers
+from .helpers import build_yandex_headers, detect_image_mime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,16 +74,22 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
         for item in chat_log.content:
             if isinstance(item, conversation.UserContent):
                 for att in getattr(item, "attachments", None) or []:
-                    if not str(getattr(att, "mime_type", "")).startswith("image/"):
+                    mime = str(getattr(att, "mime_type", ""))
+                    if not mime.startswith("image/"):
                         raise HomeAssistantError(
-                            f"Поддерживаются только изображения (получен {att.mime_type})"
+                            translation_domain=DOMAIN,
+                            translation_key="unsupported_attachment_type",
+                            translation_placeholders={"mime_type": mime or "unknown"},
                         )
 
         await self._async_handle_chat_log(chat_log, task.structure)
         if not chat_log.content or not isinstance(
             chat_log.content[-1], conversation.AssistantContent
         ):
-            raise HomeAssistantError("Failed to get response from Yandex AI Studio")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="empty_response",
+            )
         text = (chat_log.content[-1].content or "").strip()
 
         if not task.structure:
@@ -104,7 +110,10 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
             data = json_loads(text)
         except JSONDecodeError as err:
             _LOGGER.error("Failed to parse JSON response: %s. Response: %s", err, text)
-            raise HomeAssistantError("Failed to parse structured JSON response") from err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_json_response",
+            ) from err
 
         return ai_task.GenDataTaskResult(
             conversation_id=chat_log.conversation_id,
@@ -165,22 +174,21 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
                 if resp.status != 200:
                     err = await resp.text()
                     raise HomeAssistantError(
-                        f"Alice AI ART Error ({resp.status}): {err}"
+                        translation_domain=DOMAIN,
+                        translation_key="image_generation_error",
+                        translation_placeholders={"details": f"HTTP {resp.status}: {err[:200]}"},
                     )
 
                 res_data = await resp.json()
                 items = res_data.get("data", [])
                 if not items or not items[0].get("b64_json"):
                     raise HomeAssistantError(
-                        "Alice AI ART не вернул изображение в поле data[0].b64_json"
+                        translation_domain=DOMAIN,
+                        translation_key="empty_image_response",
                     )
 
                 image_data = base64.b64decode(items[0]["b64_json"])
-                mime_type = (
-                    "image/jpeg"
-                    if image_data.startswith(b"\xff\xd8")
-                    else "image/png"
-                )
+                mime_type = detect_image_mime(image_data, "image/png")
 
                 if self.hass is not None:
                     async_dispatcher_send(
@@ -196,7 +204,7 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
                 chat_log.async_add_assistant_content_without_tools(
                     conversation.AssistantContent(
                         agent_id=self.entity_id,
-                        content="Изображение сгенерировано.",
+                        content="OK",
                     )
                 )
 
@@ -210,6 +218,10 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
         except HomeAssistantError:
             raise
         except Exception as err:
-            raise HomeAssistantError(f"Image generation error: {err}") from err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="image_generation_error",
+                translation_placeholders={"details": str(err)},
+            ) from err
 
 

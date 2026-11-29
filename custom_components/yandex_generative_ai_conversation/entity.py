@@ -595,7 +595,11 @@ class YandexAIBaseLLMEntity(Entity):
         if not isinstance(event_data, dict):
             return False, None, None
         if err_obj := event_data.get("error"):
-            raise HomeAssistantError(f"Ошибка потока Yandex API: {err_obj}")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="yandex_api_error",
+                translation_placeholders={"details": str(err_obj)[:200]},
+            )
 
         if isinstance(raw_usage := event_data.get("usage"), dict):
             usage_info["in"] = int(raw_usage.get("prompt_tokens", 0) or 0)
@@ -611,6 +615,11 @@ class YandexAIBaseLLMEntity(Entity):
         choice = choices[0]
         if not isinstance(choice, dict):
             return False, None, None
+        if choice.get("finish_reason") == "content_filter":
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="ethics_filter",
+            )
         delta = choice.get("delta") or {}
         if not isinstance(delta, dict):
             return False, None, None
@@ -648,7 +657,9 @@ class YandexAIBaseLLMEntity(Entity):
                 err_text = await resp.text()
                 _LOGGER.error("Yandex Chat API error %s: %s", resp.status, err_text)
                 raise HomeAssistantError(
-                    f"Ошибка API Yandex ({resp.status}): {err_text}"
+                    translation_domain=DOMAIN,
+                    translation_key="yandex_api_error",
+                    translation_placeholders={"details": f"HTTP {resp.status}: {err_text[:200]}"},
                 )
 
             tool_buffer = _ToolCallsBuffer()
@@ -768,13 +779,18 @@ class YandexAIBaseLLMEntity(Entity):
                 err_text = await resp.text()
                 _LOGGER.error("Yandex Chat API error %s: %s", resp.status, err_text)
                 raise HomeAssistantError(
-                    f"Ошибка API Yandex ({resp.status}): {err_text}"
+                    translation_domain=DOMAIN,
+                    translation_key="yandex_api_error",
+                    translation_placeholders={"details": f"HTTP {resp.status}: {err_text[:200]}"},
                 )
 
             res_data = await resp.json()
             choices = res_data.get("choices") or []
             if not choices:
-                raise HomeAssistantError("Пустой ответ от Yandex AI Studio")
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="empty_response",
+                )
 
             usage = res_data.get("usage") or {}
             in_tok = int(usage.get("prompt_tokens", 0) or 0)
@@ -782,6 +798,11 @@ class YandexAIBaseLLMEntity(Entity):
             tot_tok = int(usage.get("total_tokens", 0) or (in_tok + out_tok))
             self._record_token_usage(model_name, in_tok, out_tok, tot_tok)
 
+            if choices[0].get("finish_reason") == "content_filter":
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="ethics_filter",
+                )
             message = choices[0].get("message") or {}
             text_content = str(message.get("content") or "")
             raw_tool_calls = message.get("tool_calls") or []
@@ -1002,7 +1023,9 @@ class YandexAIBaseLLMEntity(Entity):
             except (aiohttp.ClientError, asyncio.TimeoutError) as err:
                 _LOGGER.error("Error communicating with Yandex API: %s", err)
                 raise HomeAssistantError(
-                    f"Ошибка соединения с Yandex API: {err}"
+                    translation_domain=DOMAIN,
+                    translation_key="yandex_connection_error",
+                    translation_placeholders={"details": str(err)},
                 ) from err
 
             if not chat_log.unresponded_tool_results:

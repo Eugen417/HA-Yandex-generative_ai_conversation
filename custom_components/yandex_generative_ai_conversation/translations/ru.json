@@ -183,5 +183,102 @@
         "name": "Затраты"
       }
     }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Выключен (none)",
+        "low": "Низкий (low)",
+        "medium": "Средний (medium)",
+        "high": "Высокий (high)"
+      }
+    },
+    "tts_voice": {
+      "options": {
+        "irina": "Ирина LiveTTS (Женский — 4 поколение)",
+        "sofia": "Софья LiveTTS (Женский — 4 поколение)",
+        "vera": "Вера LiveTTS (Женский — 4 поколение)",
+        "denis": "Денис LiveTTS (Мужской — 4 поколение)",
+        "vasily": "Василий LiveTTS (Мужской — 4 поколение)",
+        "sergey": "Сергей LiveTTS (Мужской — 4 поколение)",
+        "alena": "Алёна (Женский)",
+        "filipp": "Филипп (Мужской)",
+        "ermil": "Эрмил (Мужской)",
+        "jane": "Джейн (Женский)",
+        "madirus": "Мадирус (Мужской)",
+        "omazh": "Омаж (Женский)",
+        "zahar": "Захар (Мужской)",
+        "dasha": "Даша (Женский — v3)",
+        "julia": "Юлия (Женский — v3)",
+        "lera": "Лера (Женский — v3)",
+        "masha": "Маша (Женский — v3)",
+        "marina": "Марина (Женский — v3)",
+        "alexander": "Александр (Мужской — v3)",
+        "kirill": "Кирилл (Мужской — v3)",
+        "anton": "Антон (Мужской — v3)",
+        "zamira_ru": "Замира RU (Женский — v3)",
+        "zhanar_ru": "Жанар RU (Женский — v3)",
+        "saule_ru": "Сауле RU (Женский — v3)",
+        "yulduz_ru": "Юлдуз RU (Женский — v3)",
+        "madi_ru": "Мади RU (Мужской — v3)",
+        "john": "John (en-US)",
+        "lea": "Lea (de-DE)",
+        "amira": "Amira (kk-KK)",
+        "madi": "Madi (kk-KK)",
+        "saule": "Saule (kk-KK)",
+        "zhanar": "Zhanar (kk-KK)",
+        "nigora": "Nigora (uz-UZ)",
+        "zamira": "Zamira (uz-UZ)",
+        "lola": "Lola (uz-UZ)",
+        "yulduz": "Yulduz (uz-UZ)",
+        "naomi": "Naomi (he-IL)"
+      }
+    },
+    "tts_emotion": {
+      "options": {
+        "good": "Радостный (good)",
+        "neutral": "Нейтральный (neutral)",
+        "evil": "Раздражённый (evil)",
+        "friendly": "Дружелюбный (friendly — v3)",
+        "strict": "Строгий (strict — v3)",
+        "whisper": "Шёпот (whisper — v3)",
+        "casual": "Разговорный (casual — LiveTTS)",
+        "narrator": "Рассказчик (narrator — LiveTTS)",
+        "formal": "Формальный (formal — LiveTTS)",
+        "support": "Поддержка (support — LiveTTS)",
+        "sales": "Продажи (sales — LiveTTS)",
+        "modern": "Современный (modern — Naomi)",
+        "classic": "Классический (classic — Naomi)"
+      }
+    }
+  },
+  "exceptions": {
+    "ethics_filter": {
+      "message": "Ответ заблокирован фильтром безопасности контента Yandex AI Studio"
+    },
+    "unsupported_attachment_type": {
+      "message": "Поддерживаются только изображения (получен {mime_type})"
+    },
+    "empty_response": {
+      "message": "Пустой ответ от Yandex AI Studio"
+    },
+    "invalid_json_response": {
+      "message": "Не удалось разобрать структурированный JSON-ответ от Yandex AI Studio"
+    },
+    "empty_image_response": {
+      "message": "Alice AI ART не вернул данные изображения в ответе"
+    },
+    "image_generation_error": {
+      "message": "Ошибка генерации изображения: {details}"
+    },
+    "yandex_api_error": {
+      "message": "Ошибка API Yandex AI Studio: {details}"
+    },
+    "yandex_connection_error": {
+      "message": "Ошибка соединения с API Yandex AI Studio: {details}"
+    },
+    "tts_stream_error": {
+      "message": "Ошибка потокового синтеза Yandex SpeechKit TTS: {details}"
+    }
   }
 }

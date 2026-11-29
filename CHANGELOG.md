@@ -2,6 +2,18 @@
 
 Все значимые изменения проекта документируются в этом файле.
 
+## [1.3.3b2] - 2026-11-29 (Pre-release)
+
+### Нативная локализация селекторов и ошибок (`translation_key`), `content_filter` и `WEBP`
+- **Локализация селекторов и исключений по стандарту Google Gemini / Ollama (`config_flow.py`, `strings.json`, `en.json`, `ru.json`)**:
+  - Списки режимов рассуждений (`reasoning_effort`), всех 37 голосов (`tts_voice`) и 13 эмоций/ролей (`tts_emotion`) переведены на нативный механизм `SelectSelectorConfig(..., translation_key=...)` с полным переводом в секции `"selector"` на русский и английский языки.
+  - Все ошибки `HomeAssistantError` в `entity.py`, `ai_task.py` и `tts.py` переведены на `translation_domain=DOMAIN` + `translation_key` (секция `"exceptions"` в `strings.json`, `en.json`, `ru.json`).
+- **Перехват этического фильтра (`content_filter`) и форматы изображений (`entity.py`, `ai_task.py`, `helpers.py`)**:
+  - В потоковом (`SSE`) и синхронном режимах `entity.py` добавлена явная обработка `finish_reason == "content_filter"` с возвратом локализованной ошибки `ethics_filter` вместо пустого ответа.
+  - В `ai_task.py` и `helpers.py` вынесен общий детектор `detect_image_mime` с поддержкой `image/webp` и `image/gif` помимо `image/jpeg` и `image/png`.
+- **Приватность диагностики (`diagnostics.py`)**:
+  - В `TO_REDACT` добавлены `CONF_FOLDER_ID` и `CONF_PROMPT` со сквозным редактированием всех `subentries`.
+
 ## [1.3.3b1] - 2026-11-29 (Pre-release)
 
 ### Оптимизация, аудит интеграции и документация

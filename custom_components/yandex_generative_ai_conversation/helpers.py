@@ -194,6 +194,19 @@ def extract_inline_image_tags(text: str) -> tuple[str, list[str]]:
     return cleaned, sources
 
 
+def detect_image_mime(raw_bytes: bytes, default: str = "image/png") -> str:
+    """Detect image MIME type from magic bytes (JPEG, PNG, WEBP, GIF)."""
+    if raw_bytes.startswith(b"\xff\xd8"):
+        return "image/jpeg"
+    if raw_bytes.startswith(b"\x89PNG"):
+        return "image/png"
+    if raw_bytes[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    return default
+
+
 def _normalize_image_bytes(
     raw_bytes: bytes, mime_hint: str = "image/jpeg", max_bytes: int = 2_500_000
 ) -> tuple[bytes, str]:
@@ -201,15 +214,7 @@ def _normalize_image_bytes(
     if not raw_bytes:
         raise ValueError("Empty image bytes")
 
-    detected_mime = mime_hint
-    if raw_bytes.startswith(b"\xff\xd8"):
-        detected_mime = "image/jpeg"
-    elif raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-        detected_mime = "image/png"
-    elif raw_bytes.startswith(b"GIF8"):
-        detected_mime = "image/gif"
-    elif raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
-        detected_mime = "image/webp"
+    detected_mime = detect_image_mime(raw_bytes, mime_hint)
 
     if (
         Image is not None

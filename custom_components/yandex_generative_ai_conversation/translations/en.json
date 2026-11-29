@@ -183,6 +183,103 @@
         "name": "Estimated cost"
       }
     }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Off (none)",
+        "low": "Low (low)",
+        "medium": "Medium (medium)",
+        "high": "High (high)"
+      }
+    },
+    "tts_voice": {
+      "options": {
+        "irina": "Irina LiveTTS (Female — 4th gen)",
+        "sofia": "Sofia LiveTTS (Female — 4th gen)",
+        "vera": "Vera LiveTTS (Female — 4th gen)",
+        "denis": "Denis LiveTTS (Male — 4th gen)",
+        "vasily": "Vasily LiveTTS (Male — 4th gen)",
+        "sergey": "Sergey LiveTTS (Male — 4th gen)",
+        "alena": "Alena (Female)",
+        "filipp": "Filipp (Male)",
+        "ermil": "Ermil (Male)",
+        "jane": "Jane (Female)",
+        "madirus": "Madirus (Male)",
+        "omazh": "Omazh (Female)",
+        "zahar": "Zahar (Male)",
+        "dasha": "Dasha (Female — v3)",
+        "julia": "Julia (Female — v3)",
+        "lera": "Lera (Female — v3)",
+        "masha": "Masha (Female — v3)",
+        "marina": "Marina (Female — v3)",
+        "alexander": "Alexander (Male — v3)",
+        "kirill": "Kirill (Male — v3)",
+        "anton": "Anton (Male — v3)",
+        "zamira_ru": "Zamira RU (Female — v3)",
+        "zhanar_ru": "Zhanar RU (Female — v3)",
+        "saule_ru": "Saule RU (Female — v3)",
+        "yulduz_ru": "Yulduz RU (Female — v3)",
+        "madi_ru": "Madi RU (Male — v3)",
+        "john": "John (en-US)",
+        "lea": "Lea (de-DE)",
+        "amira": "Amira (kk-KK)",
+        "madi": "Madi (kk-KK)",
+        "saule": "Saule (kk-KK)",
+        "zhanar": "Zhanar (kk-KK)",
+        "nigora": "Nigora (uz-UZ)",
+        "zamira": "Zamira (uz-UZ)",
+        "lola": "Lola (uz-UZ)",
+        "yulduz": "Yulduz (uz-UZ)",
+        "naomi": "Naomi (he-IL)"
+      }
+    },
+    "tts_emotion": {
+      "options": {
+        "good": "Cheerful (good)",
+        "neutral": "Neutral (neutral)",
+        "evil": "Annoyed (evil)",
+        "friendly": "Friendly (friendly — v3)",
+        "strict": "Strict (strict — v3)",
+        "whisper": "Whisper (whisper — v3)",
+        "casual": "Conversational (casual — LiveTTS)",
+        "narrator": "Narrator (narrator — LiveTTS)",
+        "formal": "Formal (formal — LiveTTS)",
+        "support": "Support (support — LiveTTS)",
+        "sales": "Sales (sales — LiveTTS)",
+        "modern": "Modern (modern — Naomi)",
+        "classic": "Classic (classic — Naomi)"
+      }
+    }
+  },
+  "exceptions": {
+    "ethics_filter": {
+      "message": "The response was blocked by the Yandex AI Studio content safety filter"
+    },
+    "unsupported_attachment_type": {
+      "message": "Only image attachments are supported (received {mime_type})"
+    },
+    "empty_response": {
+      "message": "Yandex AI Studio returned an empty response"
+    },
+    "invalid_json_response": {
+      "message": "Failed to parse structured JSON response from Yandex AI Studio"
+    },
+    "empty_image_response": {
+      "message": "Alice AI ART did not return image data in the response"
+    },
+    "image_generation_error": {
+      "message": "Image generation failed: {details}"
+    },
+    "yandex_api_error": {
+      "message": "Yandex AI Studio API error: {details}"
+    },
+    "yandex_connection_error": {
+      "message": "Failed to communicate with Yandex AI Studio API: {details}"
+    },
+    "tts_stream_error": {
+      "message": "Yandex SpeechKit TTS stream failed: {details}"
+    }
   }
 }
 

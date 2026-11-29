@@ -84,6 +84,8 @@ from .const import (
     RECOMMENDED_TTS_OPTIONS,
     STT_LANGUAGES,
     STT_MODELS,
+    TTS_EMOTION_OPTIONS,
+    TTS_VOICE_OPTIONS,
 )
 from .helpers import (
     YandexAuthError,
@@ -437,18 +439,6 @@ def _yandex_config_option_schema(
         SelectOptionDict(label=IMAGE_MODEL_LABELS.get(m, m), value=m)
         for m in merged_image_models
     ]
-    reasoning_choices = [
-        SelectOptionDict(
-            label={
-                "none": "Выключен (none)",
-                "low": "Низкий (low)",
-                "medium": "Средний (medium)",
-                "high": "Высокий (high)",
-            }.get(r, r),
-            value=r,
-        )
-        for r in REASONING_EFFORT_OPTIONS
-    ]
 
     if subentry_type == "conversation":
         hass_apis = [
@@ -517,8 +507,9 @@ def _yandex_config_option_schema(
                         ),
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=reasoning_choices,
+                            options=REASONING_EFFORT_OPTIONS,
                             mode=SelectSelectorMode.DROPDOWN,
+                            translation_key=CONF_REASONING_EFFORT,
                         )
                     ),
                     vol.Optional(
@@ -569,60 +560,6 @@ def _yandex_config_option_schema(
             }
         )
     elif subentry_type == "tts":
-        voice_choices = [
-            SelectOptionDict(label="Ирина LiveTTS (Женский — 4 поколение)", value="irina"),
-            SelectOptionDict(label="Софья LiveTTS (Женский — 4 поколение)", value="sofia"),
-            SelectOptionDict(label="Вера LiveTTS (Женский — 4 поколение)", value="vera"),
-            SelectOptionDict(label="Денис LiveTTS (Мужской — 4 поколение)", value="denis"),
-            SelectOptionDict(label="Василий LiveTTS (Мужской — 4 поколение)", value="vasily"),
-            SelectOptionDict(label="Сергей LiveTTS (Мужской — 4 поколение)", value="sergey"),
-            SelectOptionDict(label="Алёна (Женский)", value="alena"),
-            SelectOptionDict(label="Филипп (Мужской)", value="filipp"),
-            SelectOptionDict(label="Эрмил (Мужской)", value="ermil"),
-            SelectOptionDict(label="Джейн (Женский)", value="jane"),
-            SelectOptionDict(label="Мадирус (Мужской)", value="madirus"),
-            SelectOptionDict(label="Омаж (Женский)", value="omazh"),
-            SelectOptionDict(label="Захар (Мужской)", value="zahar"),
-            SelectOptionDict(label="Даша (Женский)", value="dasha"),
-            SelectOptionDict(label="Юлия (Женский)", value="julia"),
-            SelectOptionDict(label="Лера (Женский)", value="lera"),
-            SelectOptionDict(label="Маша (Женский)", value="masha"),
-            SelectOptionDict(label="Марина (Женский)", value="marina"),
-            SelectOptionDict(label="Александр (Мужской)", value="alexander"),
-            SelectOptionDict(label="Кирилл (Мужской)", value="kirill"),
-            SelectOptionDict(label="Антон (Мужской)", value="anton"),
-            SelectOptionDict(label="Замира RU (Женский)", value="zamira_ru"),
-            SelectOptionDict(label="Жанар RU (Женский)", value="zhanar_ru"),
-            SelectOptionDict(label="Сауле RU (Женский)", value="saule_ru"),
-            SelectOptionDict(label="Юлдуз RU (Женский)", value="yulduz_ru"),
-            SelectOptionDict(label="Мади RU (Мужской)", value="madi_ru"),
-            SelectOptionDict(label="John (en-US)", value="john"),
-            SelectOptionDict(label="Lea (de-DE)", value="lea"),
-            SelectOptionDict(label="Amira (kk-KK)", value="amira"),
-            SelectOptionDict(label="Madi (kk-KK)", value="madi"),
-            SelectOptionDict(label="Saule (kk-KK)", value="saule"),
-            SelectOptionDict(label="Zhanar (kk-KK)", value="zhanar"),
-            SelectOptionDict(label="Nigora (uz-UZ)", value="nigora"),
-            SelectOptionDict(label="Zamira (uz-UZ)", value="zamira"),
-            SelectOptionDict(label="Lola (uz-UZ)", value="lola"),
-            SelectOptionDict(label="Yulduz (uz-UZ)", value="yulduz"),
-            SelectOptionDict(label="Naomi (he-IL)", value="naomi"),
-        ]
-        emotion_choices = [
-            SelectOptionDict(label="Радостный (good)", value="good"),
-            SelectOptionDict(label="Нейтральный (neutral)", value="neutral"),
-            SelectOptionDict(label="Раздраженный (evil)", value="evil"),
-            SelectOptionDict(label="Дружелюбный (friendly — v3)", value="friendly"),
-            SelectOptionDict(label="Строгий (strict — v3)", value="strict"),
-            SelectOptionDict(label="Шёпот (whisper — v3)", value="whisper"),
-            SelectOptionDict(label="Разговорный (casual — LiveTTS)", value="casual"),
-            SelectOptionDict(label="Рассказчик (narrator — LiveTTS)", value="narrator"),
-            SelectOptionDict(label="Формальный (formal — LiveTTS)", value="formal"),
-            SelectOptionDict(label="Поддержка (support — LiveTTS)", value="support"),
-            SelectOptionDict(label="Продажи (sales — LiveTTS)", value="sales"),
-            SelectOptionDict(label="Современный (modern — Naomi)", value="modern"),
-            SelectOptionDict(label="Классический (classic — Naomi)", value="classic"),
-        ]
         schema.update(
             {
                 vol.Optional(
@@ -630,7 +567,9 @@ def _yandex_config_option_schema(
                     default=options.get(CONF_TTS_VOICE, DEFAULT_TTS_VOICE),
                 ): SelectSelector(
                     SelectSelectorConfig(
-                        options=voice_choices, mode=SelectSelectorMode.DROPDOWN
+                        options=TTS_VOICE_OPTIONS,
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_TTS_VOICE,
                     )
                 ),
                 vol.Optional(
@@ -638,7 +577,9 @@ def _yandex_config_option_schema(
                     default=options.get(CONF_TTS_EMOTION, DEFAULT_TTS_EMOTION),
                 ): SelectSelector(
                     SelectSelectorConfig(
-                        options=emotion_choices, mode=SelectSelectorMode.DROPDOWN
+                        options=TTS_EMOTION_OPTIONS,
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_TTS_EMOTION,
                     )
                 ),
                 vol.Optional(
@@ -700,8 +641,9 @@ def _yandex_config_option_schema(
                         ),
                     ): SelectSelector(
                         SelectSelectorConfig(
-                            options=reasoning_choices,
+                            options=REASONING_EFFORT_OPTIONS,
                             mode=SelectSelectorMode.DROPDOWN,
+                            translation_key=CONF_REASONING_EFFORT,
                         )
                     ),
                     vol.Optional(

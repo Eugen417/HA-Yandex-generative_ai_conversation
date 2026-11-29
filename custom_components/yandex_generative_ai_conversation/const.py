@@ -83,24 +83,24 @@ CHAT_MODELS = [
 ]
 
 CHAT_MODEL_LABELS: dict[str, str] = {
-    "yandexgpt-5.1/latest": "YandexGPT Pro 5.1 (0.80 / 0.80 ₽ за 1K — 32k, флагман для УД)",
-    "yandexgpt-5.1": "YandexGPT Pro 5.1 (0.80 / 0.80 ₽ за 1K — 32k, флагман для УД)",
-    "aliceai-llm-flash/latest": "Alice AI LLM Flash (0.10 / 0.20 ₽ за 1K — 64k, сверхбыстрая для голоса и чатов)",
-    "aliceai-llm-flash": "Alice AI LLM Flash (0.10 / 0.20 ₽ за 1K — 64k, сверхбыстрая для голоса и чатов)",
-    "aliceai-llm/latest": "Alice AI LLM (0.50 / 1.20 ₽ за 1K — 128k, живой диалог)",
-    "aliceai-llm": "Alice AI LLM (0.50 / 1.20 ₽ за 1K — 128k, живой диалог)",
-    "deepseek-v4.1-flash/latest": "DeepSeek V4.1 Flash (0.30 / 0.50 ₽ за 1K — 1M контекст, ИИ-агенты и MCP)",
-    "deepseek-v4.1-flash": "DeepSeek V4.1 Flash (0.30 / 0.50 ₽ за 1K — 1M контекст, ИИ-агенты и MCP)",
-    "deepseek-v4-flash/latest": "DeepSeek V4 Flash [legacy] (0.30 / 0.50 ₽ за 1K)",
-    "qwen3.6-35b-a3b/latest": "Qwen3.6 35B Vision (0.20 / 0.30 ₽ за 1K — 256k, анализ камер и фото)",
-    "qwen3.6-35b-a3b": "Qwen3.6 35B Vision (0.20 / 0.30 ₽ за 1K — 256k, анализ камер и фото)",
-    "yandexgpt-5-pro/latest": "YandexGPT Pro 5 (1.20 / 1.20 ₽ за 1K — 32k)",
-    "yandexgpt-5-pro": "YandexGPT Pro 5 (1.20 / 1.20 ₽ за 1K — 32k)",
-    "yandexgpt/latest": "YandexGPT Pro [legacy alias] (1.20 ₽ / 1K)",
-    "yandexgpt/rc": "YandexGPT Pro RC [alias -> 5.1] (0.80 ₽ / 1K)",
-    "yandexgpt-lite/latest": "YandexGPT Lite [legacy] (0.20 ₽ / 1K)",
-    "gemma-3-27b-it/latest": "Gemma 3 27B Vision [legacy] (0.40 ₽ / 1K)",
-    "qwen3-235b-a22b-fp8/latest": "Qwen3 235B [legacy] (0.50 ₽ / 1K)",
+    "yandexgpt-5.1/latest": "YandexGPT Pro 5.1 (0.80 / 0.80 RUB / 1K — 32k)",
+    "yandexgpt-5.1": "YandexGPT Pro 5.1 (0.80 / 0.80 RUB / 1K — 32k)",
+    "aliceai-llm-flash/latest": "Alice AI LLM Flash (0.10 / 0.20 RUB / 1K — 64k, fast)",
+    "aliceai-llm-flash": "Alice AI LLM Flash (0.10 / 0.20 RUB / 1K — 64k, fast)",
+    "aliceai-llm/latest": "Alice AI LLM (0.50 / 1.20 RUB / 1K — 128k)",
+    "aliceai-llm": "Alice AI LLM (0.50 / 1.20 RUB / 1K — 128k)",
+    "deepseek-v4.1-flash/latest": "DeepSeek V4.1 Flash (0.30 / 0.50 RUB / 1K — 1M context)",
+    "deepseek-v4.1-flash": "DeepSeek V4.1 Flash (0.30 / 0.50 RUB / 1K — 1M context)",
+    "deepseek-v4-flash/latest": "DeepSeek V4 Flash [legacy] (0.30 / 0.50 RUB / 1K)",
+    "qwen3.6-35b-a3b/latest": "Qwen3.6 35B Vision (0.20 / 0.30 RUB / 1K — 256k, Vision)",
+    "qwen3.6-35b-a3b": "Qwen3.6 35B Vision (0.20 / 0.30 RUB / 1K — 256k, Vision)",
+    "yandexgpt-5-pro/latest": "YandexGPT Pro 5 (1.20 / 1.20 RUB / 1K — 32k)",
+    "yandexgpt-5-pro": "YandexGPT Pro 5 (1.20 / 1.20 RUB / 1K — 32k)",
+    "yandexgpt/latest": "YandexGPT Pro [legacy alias] (1.20 RUB / 1K)",
+    "yandexgpt/rc": "YandexGPT Pro RC [alias -> 5.1] (0.80 RUB / 1K)",
+    "yandexgpt-lite/latest": "YandexGPT Lite [legacy] (0.20 RUB / 1K)",
+    "gemma-3-27b-it/latest": "Gemma 3 27B Vision [legacy] (0.40 RUB / 1K)",
+    "qwen3-235b-a22b-fp8/latest": "Qwen3 235B [legacy] (0.50 RUB / 1K)",
 }
 
 # Exact synchronous rates (input_rub_per_1k, output_rub_per_1k) incl. VAT
@@ -129,7 +129,7 @@ IMAGE_MODELS = [
 ]
 
 IMAGE_MODEL_LABELS: dict[str, str] = {
-    "aliceai-image-art-3.0": "Alice AI ART 3.0 (2.23 ₽ / изображение)",
+    "aliceai-image-art-3.0": "Alice AI ART 3.0 (2.23 RUB / img)",
 }
 
 STT_MODELS = [
@@ -263,6 +263,62 @@ TTS_VOICES: dict[str, list[tuple[str, str]]] = {
 }
 
 TTS_LANGUAGES = list(TTS_VOICES.keys())
+
+TTS_VOICE_OPTIONS = [
+    "irina",
+    "sofia",
+    "vera",
+    "denis",
+    "vasily",
+    "sergey",
+    "alena",
+    "filipp",
+    "ermil",
+    "jane",
+    "madirus",
+    "omazh",
+    "zahar",
+    "dasha",
+    "julia",
+    "lera",
+    "masha",
+    "marina",
+    "alexander",
+    "kirill",
+    "anton",
+    "zamira_ru",
+    "zhanar_ru",
+    "saule_ru",
+    "yulduz_ru",
+    "madi_ru",
+    "john",
+    "lea",
+    "amira",
+    "madi",
+    "saule",
+    "zhanar",
+    "nigora",
+    "zamira",
+    "lola",
+    "yulduz",
+    "naomi",
+]
+
+TTS_EMOTION_OPTIONS = [
+    "good",
+    "neutral",
+    "evil",
+    "friendly",
+    "strict",
+    "whisper",
+    "casual",
+    "narrator",
+    "formal",
+    "support",
+    "sales",
+    "modern",
+    "classic",
+]
 
 RECOMMENDED_CONVERSATION_OPTIONS: dict[str, Any] = {
     CONF_RECOMMENDED: True,

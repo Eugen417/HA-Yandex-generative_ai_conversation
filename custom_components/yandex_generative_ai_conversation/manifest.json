@@ -2,6 +2,11 @@
   "domain": "yandex_generative_ai_conversation",
   "name": "Yandex AI Studio",
   "after_dependencies": ["assist_pipeline", "intent"],
+  "categories": [
+    "ai_voice.ai_models",
+    "ai_voice.speech",
+    "ai_voice.voice_assistants"
+  ],
   "codeowners": ["@Eugen417"],
   "config_flow": true,
   "dependencies": ["conversation"],
@@ -10,6 +15,6 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Eugen417/HA-Yandex-generative_ai_conversation/issues",
   "requirements": [],
-  "version": "1.3.5"
+  "version": "1.3.3b1"
 }
 

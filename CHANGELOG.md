@@ -2,9 +2,9 @@
 
 Все значимые изменения проекта документируются в этом файле.
 
-## [1.3.5] - 2026-11-19 (dev)
+## [1.3.3b1] - 2026-11-29 (Pre-release)
 
-### Оптимизация и внутренний аудит интеграции
+### Оптимизация, аудит интеграции и документация
 - **`ai_task.py` + `entity.py` (единый движок Vision, JSON Schema и Поиска)**:
   - Убран устаревший дублирующий метод `_async_analyze_attachments` с лишним запросом `GET /v1/models` перед каждым анализом снимка камеры; все вызовы `ai_task.generate_data` с вложениями переведены на единый движок `_async_handle_chat_log` с поддержкой строгих JSON-схем (`task.structure`), системного промпта и обоих переключателей поиска (`web_search` / `image_search`).
   - Добавлено автоматическое сжатие штатных `attachments` камер (`read_and_normalize_image_path` до `<= 2.5 МБ JPEG`) и кэширование загруженных изображений (`image_cache`) вне цикла `MAX_TOOL_ITERATIONS`, чтобы не перечитывать и не перекачивать фото повторно при многошаговых вызовах инструментов.
@@ -19,6 +19,9 @@
   - Все 5 диагностических сенсоров переведены на `translation_key` с полной локализацией в `strings.json`, `translations/ru.json` и `translations/en.json`, а поисковые вызовы вынесены в отдельный атрибут `search_calls_count` без накрутки счётчика LLM-запросов.
   - В `conversation.py` привязка `async_set_agent` / `async_unset_agent` ограничена основным сабэнтри, чтобы удаление дополнительного агента чата не снимало регистрацию основного агента.
   - Вынесены все константы тарифов в `const.py`, дополнены базовые опции в `__init__.py` и добавлен голос `Lola (uz-UZ)` в `config_flow.py`.
+- **Документация и каталог HACS Default / HA Marketplace (`2026.11+`)**:
+  - В `README.md` и `README.en.md` добавлен раздел по настройке системного окна **«Предложения от ИИ» (`✨ AI Task`)** в Home Assistant со скриншотом (`images/ai_suggestions.png`).
+  - В `manifest.json` добавлены категории каталога (`ai_voice.ai_models`, `ai_voice.speech`, `ai_voice.voice_assistants`), иконки оставлены строго в `custom_components/yandex_generative_ai_conversation/brand/`.
 
 ## [1.3.2] - 2026-11-19
 

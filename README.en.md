@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="160" alt="Yandex AI Studio Logo" src="images/logo.png" />
+  <img width="160" alt="Yandex AI Studio Logo" src="custom_components/yandex_generative_ai_conversation/brand/icon@2x.png" />
 </p>
 
 <h1 align="center">Yandex AI Studio Integration for Home Assistant</h1>
@@ -154,6 +154,18 @@ Click the gear icon ⚙️ next to **Yandex AI TTS** to select the default voice
   <img width="500" alt="Example conversation in Assist" src="images/assist_chat.png" />
 </p>
 
+### 5. Configuring "AI Suggestions" (`✨ AI Task`)
+To enable built-in generative AI buttons (**`✨` Suggest**) across the Home Assistant interface (when saving automations, scripts, scenes, or areas):
+1. Go to **Settings -> System -> AI -> AI suggestions** *(or **Settings -> System -> General -> AI suggestions** in earlier HA 2025.8+ releases)*:
+   - **Data generation tasks:** select **`Yandex AI Task`** — suggests automation names, descriptions, categories, and labels.
+   - **Image generation tasks:** select **`Yandex AI Task image`** — generates images via **Alice AI ART (`aliceai-image-art-3.0`)**.
+   - **Decisions *(optional)*:** select **`Yandex AI Task`** for evaluating questions/conditions.
+2. Click **Save**.
+
+<p align="center">
+  <img width="600" alt="Configuring AI Suggestions in Home Assistant" src="images/ai_suggestions.png" />
+</p>
+
 ---
 
 ## 📊 Token & Estimated Cost Tracking (Beta)
@@ -172,7 +184,7 @@ Each of the 5 sub-services automatically provides persistent diagnostic sensors 
 
 ## 🎨 Using AI Task (Image Generation, Structured Data & Camera Vision)
 
-The integration provides two dedicated `ai_task` entities:
+The integration provides two dedicated `ai_task` entities — you can assign them system-wide in **[AI Suggestions (`✨`)](#5-configuring-ai-suggestions--ai-task)** as well as call them directly in automations and scripts:
 - **`Yandex AI Task`** (`ai_task.yandex_ai_task`) — text & structured JSON generation (`ai_task.generate_data`) via **YandexGPT Pro 5.1**, plus multimodal camera/image analysis via **Qwen3.6 35B Vision (`qwen3.6-35b-a3b/latest`)**.
 - **`Yandex AI Task image`** (`ai_task.yandex_ai_task_image`) — image generation (`ai_task.generate_image`) via **Alice AI ART (`aliceai-image-art-3.0`)**.
 

@@ -159,7 +159,7 @@ To enable built-in generative AI buttons (**`✨` Suggest**) across the Home Ass
 1. Go to **Settings -> System -> AI -> AI suggestions** *(or **Settings -> System -> General -> AI suggestions** in earlier HA 2025.8+ releases)*:
    - **Data generation tasks:** select **`Yandex AI Task`** — suggests automation names, descriptions, categories, and labels.
    - **Image generation tasks:** select **`Yandex AI Task image`** — generates images via **Alice AI ART (`aliceai-image-art-3.0`)**.
-   - **Decisions *(optional)*:** select **`Yandex AI Task`** for evaluating questions/conditions.
+   - **Decisions:** leave empty *(just like in the official Google Gemini and Ollama integrations, this experimental field is not used)*.
 2. Click **Save**.
 
 <p align="center">

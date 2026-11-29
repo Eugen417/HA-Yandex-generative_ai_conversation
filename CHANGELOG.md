@@ -2,37 +2,24 @@
 
 Все значимые изменения проекта документируются в этом файле.
 
-## [1.3.3b2] - 2026-11-29 (Pre-release)
+## [1.3.3] - 2026-11-29
 
-### Нативная локализация селекторов и ошибок (`translation_key`), `content_filter` и `WEBP`
-- **Локализация селекторов и исключений по стандарту Google Gemini / Ollama (`config_flow.py`, `strings.json`, `en.json`, `ru.json`)**:
-  - Списки режимов рассуждений (`reasoning_effort`), всех 37 голосов (`tts_voice`) и 13 эмоций/ролей (`tts_emotion`) переведены на нативный механизм `SelectSelectorConfig(..., translation_key=...)` с полным переводом в секции `"selector"` на русский и английский языки.
-  - Все ошибки `HomeAssistantError` в `entity.py`, `ai_task.py` и `tts.py` переведены на `translation_domain=DOMAIN` + `translation_key` (секция `"exceptions"` в `strings.json`, `en.json`, `ru.json`).
+### Локализация, оптимизация движка `AI Task`, стандарты Marketplace `2026.11+` и документация
+- **Нативная локализация селекторов и исключений по стандарту Google Gemini / Ollama (`config_flow.py`, `sensor.py`, `strings.json`, `en.json`, `ru.json` — `146/146` ключей)**:
+  - Списки режимов рассуждений (`reasoning_effort`), всех 37 голосов (`tts_voice`), 13 эмоций/ролей (`tts_emotion`) и 5 диагностических сенсоров переведены на штатный `translation_key` с полным переводом на русский и английский языки.
+  - Все ошибки `HomeAssistantError` в `entity.py`, `ai_task.py` и `tts.py` переведены на `translation_domain=DOMAIN` + `translation_key` (секция `"exceptions"`).
+  - Добавлен голос `Lola (uz-UZ)` и отдельный атрибут `search_calls_count` на сенсоре расхода токенов.
 - **Перехват этического фильтра (`content_filter`) и форматы изображений (`entity.py`, `ai_task.py`, `helpers.py`)**:
   - В потоковом (`SSE`) и синхронном режимах `entity.py` добавлена явная обработка `finish_reason == "content_filter"` с возвратом локализованной ошибки `ethics_filter` вместо пустого ответа.
   - В `ai_task.py` и `helpers.py` вынесен общий детектор `detect_image_mime` с поддержкой `image/webp` и `image/gif` помимо `image/jpeg` и `image/png`.
-- **Приватность диагностики (`diagnostics.py`)**:
-  - В `TO_REDACT` добавлены `CONF_FOLDER_ID` и `CONF_PROMPT` со сквозным редактированием всех `subentries`.
-
-## [1.3.3b1] - 2026-11-29 (Pre-release)
-
-### Оптимизация, аудит интеграции и документация
-- **`ai_task.py` + `entity.py` (единый движок Vision, JSON Schema и Поиска)**:
-  - Убран устаревший дублирующий метод `_async_analyze_attachments` с лишним запросом `GET /v1/models` перед каждым анализом снимка камеры; все вызовы `ai_task.generate_data` с вложениями переведены на единый движок `_async_handle_chat_log` с поддержкой строгих JSON-схем (`task.structure`), системного промпта и обоих переключателей поиска (`web_search` / `image_search`).
-  - Добавлено автоматическое сжатие штатных `attachments` камер (`read_and_normalize_image_path` до `<= 2.5 МБ JPEG`) и кэширование загруженных изображений (`image_cache`) вне цикла `MAX_TOOL_ITERATIONS`, чтобы не перечитывать и не перекачивать фото повторно при многошаговых вызовах инструментов.
-  - Закрыты краевые случаи в цикле инструментов: корректная последовательность сообщений при одновременном вызове инструментов Home Assistant и внутреннего поиска Яндекса, автопереключение с legacy-модели `Gemma 3` на `Qwen3.6 35B Vision` при включённых `tools`, принудительное завершение без поисковых инструментов на финальной итерации и дочитывание хвоста буфера `SSE` при закрытии потока без `\n`.
-- **`helpers.py` (безопасное потоковое чтение фото по URL и чистые HTTP-заголовки)**:
-  - В `async_load_image_source` добавлена предварительная проверка `Content-Length`, потоковое ограничение `resp.content.read(15_000_001)` для защиты ОЗУ от гигантских файлов и фильтрация не-изображений (`text/html`).
-  - Заголовок `OpenAI-Project` передаётся только на OpenAI-совместимые эндпоинты (`/v1/*`) и исключён из нативных запросов `Search API v2` и `SpeechKit STT/TTS`.
-- **`stt.py` и `tts.py` (чистота аудио и озвучки)**:
-  - В `stt.py` добавлено аккуратное отсечение `RIFF/WAVE`-заголовка (`_strip_wav_header_if_present`) при передаче контейнера `.wav` в режим `lpcm` (без затрагивания чистого PCM-потока Assist).
-  - В `tts.py` добавлена очистка Markdown-ссылок `[текст](https://...)` и сырых URL перед синтезом речи, чтобы голосовые колонки не зачитывали адреса сайтов по буквам при включённом веб-поиске.
-- **`sensor.py`, `conversation.py`, `__init__.py`, `config_flow.py` и переводы (`ru`/`en`)**:
-  - Все 5 диагностических сенсоров переведены на `translation_key` с полной локализацией в `strings.json`, `translations/ru.json` и `translations/en.json`, а поисковые вызовы вынесены в отдельный атрибут `search_calls_count` без накрутки счётчика LLM-запросов.
-  - В `conversation.py` привязка `async_set_agent` / `async_unset_agent` ограничена основным сабэнтри, чтобы удаление дополнительного агента чата не снимало регистрацию основного агента.
-  - Вынесены все константы тарифов в `const.py`, дополнены базовые опции в `__init__.py` и добавлен голос `Lola (uz-UZ)` в `config_flow.py`.
+- **Единый движок `AI Task` Vision, JSON Schema и Поиска (`ai_task.py`, `entity.py`, `helpers.py`)**:
+  - Убран устаревший дублирующий метод `_async_analyze_attachments` с лишним запросом `GET /v1/models` перед каждым кадром камеры; все вызовы `ai_task.generate_data` с вложениями переведены на единый движок `_async_handle_chat_log` со сжатием 4K-камер до `<= 2.5 МБ JPEG`, поддержкой `task.structure` и переключателей `web_search` / `image_search`.
+  - Добавлен кэш изображений (`image_cache`) вне цикла `MAX_TOOL_ITERATIONS`, автопереключение с legacy `Gemma 3` на `Qwen3.6 35B Vision` при включённых `tools`, дочитывание хвоста буфера `SSE`, потоковый лимит `15 МБ` при чтении фото по URL и передача `OpenAI-Project` только на `/v1/*`.
+- **Чистота аудио/речи, сабэнтри и приватность диагностики (`stt.py`, `tts.py`, `conversation.py`, `diagnostics.py`)**:
+  - В `stt.py` добавлено снятие `RIFF/WAVE`-заголовка при передаче `.wav` в `lpcm`, в `tts.py` — очистка Markdown-ссылок и сырых URL перед озвучкой, в `conversation.py` привязка `async_set_agent` ограничена основным сабэнтри.
+  - В `diagnostics.py` добавлена сквозная маскировка `CONF_FOLDER_ID` и `CONF_PROMPT` во всех `subentries`.
 - **Документация и каталог HACS Default / HA Marketplace (`2026.11+`)**:
-  - В `README.md` и `README.en.md` добавлен раздел по настройке системного окна **«Предложения от ИИ» (`✨ AI Task`)** в Home Assistant со скриншотом (`images/ai_suggestions.png`).
+  - В `README.md` и `README.en.md` добавлен раздел настройки системного окна **«Предложения от ИИ» (`✨ AI Task`)** в Home Assistant со скриншотом (`images/ai_suggestions.png`).
   - В `manifest.json` добавлены категории каталога (`ai_voice.ai_models`, `ai_voice.speech`, `ai_voice.voice_assistants`), иконки оставлены строго в `custom_components/yandex_generative_ai_conversation/brand/`.
 
 ## [1.3.2] - 2026-11-19

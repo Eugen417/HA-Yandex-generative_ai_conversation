@@ -293,7 +293,7 @@
       "message": "Failed to parse structured JSON response from Yandex AI Studio"
     },
     "invalid_evaluation_response": {
-      "message": "Yandex AI Studio judge model returned an invalid or incomplete evaluation response"
+      "message": "Yandex AI Studio judge model returned an invalid or incomplete evaluation response: {details}"
     },
     "empty_image_response": {
       "message": "Alice AI ART did not return image data in the response"

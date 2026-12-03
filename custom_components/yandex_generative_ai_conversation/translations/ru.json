@@ -293,7 +293,7 @@
       "message": "Не удалось разобрать структурированный JSON-ответ от Yandex AI Studio"
     },
     "invalid_evaluation_response": {
-      "message": "Модель-судья Yandex AI Studio вернула некорректный или неполный результат оценки"
+      "message": "Модель-судья Yandex AI Studio вернула некорректный или неполный результат оценки: {details}"
     },
     "empty_image_response": {
       "message": "Alice AI ART не вернул данные изображения в ответе"

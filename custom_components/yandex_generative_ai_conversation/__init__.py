@@ -41,6 +41,7 @@ from .const import (
     RECOMMENDED_AI_TASK_IMAGE_OPTIONS,
     RECOMMENDED_AI_TASK_OPTIONS,
     RECOMMENDED_CONVERSATION_OPTIONS,
+    RECOMMENDED_EVALUATE_MAX_TOKENS,
     RECOMMENDED_MAX_TOKENS,
     RECOMMENDED_STT_OPTIONS,
     RECOMMENDED_TEMPERATURE,
@@ -199,12 +200,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     else:
         for sub in list(entry.subentries.values()):
-            if sub.subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE and not sub.data:
-                hass.config_entries.async_update_subentry(
-                    entry,
-                    sub,
-                    data=dict(RECOMMENDED_AI_TASK_EVALUATE_OPTIONS),
-                )
+            if sub.subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
+                if not sub.data:
+                    hass.config_entries.async_update_subentry(
+                        entry,
+                        sub,
+                        data=dict(RECOMMENDED_AI_TASK_EVALUATE_OPTIONS),
+                    )
+                elif (
+                    int(sub.data.get(CONF_MAX_TOKENS, 0) or 0)
+                    == RECOMMENDED_MAX_TOKENS
+                ):
+                    updated_eval = dict(sub.data)
+                    updated_eval[CONF_MAX_TOKENS] = RECOMMENDED_EVALUATE_MAX_TOKENS
+                    hass.config_entries.async_update_subentry(
+                        entry,
+                        sub,
+                        data=updated_eval,
+                    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

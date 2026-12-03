@@ -80,6 +80,7 @@ from .const import (
     RECOMMENDED_AI_TASK_IMAGE_OPTIONS,
     RECOMMENDED_AI_TASK_OPTIONS,
     RECOMMENDED_CONVERSATION_OPTIONS,
+    RECOMMENDED_EVALUATE_MAX_TOKENS,
     RECOMMENDED_EVALUATE_TEMPERATURE,
     RECOMMENDED_MAX_TOKENS,
     RECOMMENDED_STT_OPTIONS,
@@ -383,7 +384,7 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
                 elif self._subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
                     user_input[CONF_CHAT_MODEL] = DEFAULT_CHAT_MODEL
                     user_input[CONF_TEMPERATURE] = RECOMMENDED_EVALUATE_TEMPERATURE
-                    user_input[CONF_MAX_TOKENS] = RECOMMENDED_MAX_TOKENS
+                    user_input[CONF_MAX_TOKENS] = RECOMMENDED_EVALUATE_MAX_TOKENS
                     user_input[CONF_REASONING_EFFORT] = DEFAULT_REASONING_EFFORT
 
             if self._is_new:
@@ -759,7 +760,9 @@ def _yandex_config_option_schema(
                     ),
                     vol.Optional(
                         CONF_MAX_TOKENS,
-                        default=options.get(CONF_MAX_TOKENS, RECOMMENDED_MAX_TOKENS),
+                        default=options.get(
+                            CONF_MAX_TOKENS, RECOMMENDED_EVALUATE_MAX_TOKENS
+                        ),
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=100, max=8000, step=100, mode=NumberSelectorMode.BOX

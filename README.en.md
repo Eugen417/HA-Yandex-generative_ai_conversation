@@ -239,6 +239,11 @@ All 3 Home Assistant question types are supported and can be mixed in a single c
 - **`choice`** — selects the most likely alternative from a `criteria` dictionary (`choice`) along with a normalized `probabilities` mapping;
 - **`score`** — evaluates ordered levels from a `criteria` list (`0` to `N-1`), returning the expected level index (`score`) and per-level `probabilities`.
 
+**Choosing a Judge Model (default — `YandexGPT Pro 5.1` with automatic `Qwen3.6 Vision` switching on cameras):**
+- **Recommended settings (`yandexgpt-5.1/latest`)** — great out-of-the-box default: text/JSON states are evaluated by `YandexGPT Pro 5.1`, while tasks with camera attachments automatically switch to `Qwen3.6 35B Vision`.
+- **`Qwen3.6 35B Vision` (`qwen3.6-35b-a3b/latest`, `0.20 / 0.30 RUB` per 1K)** — recommended when `Evaluate` is primarily used for camera checks or frequent automations (native multimodal vision at 3–4x lower token cost).
+- **`DeepSeek V4.1 Flash` (`deepseek-v4.1-flash/latest`, `1M` context)** — ideal for evaluating large JSON logs or long text payloads.
+
 ```yaml
 action: ai_task.evaluate
 data:

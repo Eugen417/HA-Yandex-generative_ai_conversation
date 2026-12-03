@@ -7,7 +7,7 @@
 ### Служба оценки и решений `Yandex AI Task evaluate` (`LLM-as-a-Judge`) и рефакторинг `ai_task.py`
 - **Новая 6-я служба `Yandex AI Task evaluate` (`ai_task_evaluate`, по аналогии с `OpenAI`) для `ai_task.evaluate` и системного поля «Решения» (`Decisions`)**:
   - Добавлен класс `YandexAIEvaluationEntity` (`AITaskEntityFeature.EVALUATE | SUPPORT_ATTACHMENTS`) с безопасной обратной совместимостью для `Home Assistant 2025.8+` и нативной активацией в `HA 2026.11+ / 2026.12+`.
-  - Реализована методология **Yandex AI Studio `LLM-as-a-Judge`** (`temperature = 0.0`, изоляция оцениваемых данных `<evaluated_state>` от prompt-инъекций, предварительное обоснование `reason`, строгая схема `json_schema` с автоматическим фоллбэком на `json_object` и жёсткая валидация всех ответов без подстановки ложного `0.0` при сбое судьи).
+  - Реализована методология **Yandex AI Studio `LLM-as-a-Judge`** (`temperature = 0.0`, `RECOMMENDED_EVALUATE_MAX_TOKENS = 4096`, отключение холостых размышлений `/no_think` + адаптивный `reasoning_effort` для `Qwen3.6 Vision`, изоляция оцениваемых данных `<evaluated_state>` от prompt-инъекций, компактная строгая схема `json_schema` с автоповтором `json_object` и расширенная валидация ответов с диагностикой `{details}`).
   - Поддержаны все 3 типа вопросов Home Assistant (`noul`, `choice`, `score`), мультимодальные вложения камер (`attachments` с автопереключением на `Qwen3.6 35B Vision`) и диагностические сенсоры расхода токенов и стоимости (`RUB`).
   - Добавлена полная RU/EN локализация сабэнтри `ai_task_evaluate` и исключения `invalid_evaluation_response` (`160/160` ключей в `strings.json`, `en.json`, `ru.json`).
 - **Рефакторинг и чистота кода `ai_task.py` и `__init__.py` (`Refs #1`)**:

@@ -14,13 +14,16 @@ from homeassistant.helpers import (
 
 from .const import (
     CONF_CHAT_MODEL,
+    CONF_IMAGE_MODEL,
     CONF_LLM_HASS_API,
     CONF_MAX_TOKENS,
     CONF_PROMPT,
+    CONF_RECOMMENDED,
     CONF_TEMPERATURE,
     CONF_TTS_EMOTION,
     CONF_TTS_SPEED,
     CONF_TTS_VOICE,
+    DEFAULT_AI_TASK_EVALUATE_NAME,
     DEFAULT_AI_TASK_IMAGE_NAME,
     DEFAULT_AI_TASK_NAME,
     DEFAULT_CHAT_MODEL,
@@ -34,6 +37,7 @@ from .const import (
     DEFAULT_TTS_VOICE,
     DOMAIN,
     PLATFORMS,
+    RECOMMENDED_AI_TASK_EVALUATE_OPTIONS,
     RECOMMENDED_AI_TASK_IMAGE_OPTIONS,
     RECOMMENDED_AI_TASK_OPTIONS,
     RECOMMENDED_CONVERSATION_OPTIONS,
@@ -41,6 +45,7 @@ from .const import (
     RECOMMENDED_STT_OPTIONS,
     RECOMMENDED_TEMPERATURE,
     RECOMMENDED_TTS_OPTIONS,
+    SUBENTRY_TYPE_AI_TASK_EVALUATE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -170,14 +175,36 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     else:
         for sub in list(entry.subentries.values()):
             if sub.subentry_type == "ai_task_image":
-                if not sub.data or str(sub.data.get("image_model", "")).startswith(
-                    "yandex-art"
+                if not sub.data or (
+                    sub.data.get(CONF_RECOMMENDED, True)
+                    and str(sub.data.get(CONF_IMAGE_MODEL, "")).startswith(
+                        "yandex-art"
+                    )
                 ):
                     hass.config_entries.async_update_subentry(
                         entry,
                         sub,
                         data=dict(RECOMMENDED_AI_TASK_IMAGE_OPTIONS),
                     )
+
+    if SUBENTRY_TYPE_AI_TASK_EVALUATE not in existing_types:
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(RECOMMENDED_AI_TASK_EVALUATE_OPTIONS),
+                subentry_type=SUBENTRY_TYPE_AI_TASK_EVALUATE,
+                title=DEFAULT_AI_TASK_EVALUATE_NAME,
+                unique_id=None,
+            ),
+        )
+    else:
+        for sub in list(entry.subentries.values()):
+            if sub.subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE and not sub.data:
+                hass.config_entries.async_update_subentry(
+                    entry,
+                    sub,
+                    data=dict(RECOMMENDED_AI_TASK_EVALUATE_OPTIONS),
+                )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

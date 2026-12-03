@@ -163,6 +163,33 @@
           }
         }
       }
+    },
+    "ai_task_evaluate": {
+      "abort": {
+        "entry_not_loaded": "Невозможно настроить, пока интеграция не загружена."
+      },
+      "entry_type": "Задача ИИ (оценка и решения)",
+      "initiate_flow": {
+        "reconfigure": "Настроить задачу оценки ИИ",
+        "user": "Добавить задачу ИИ (оценка и решения)"
+      },
+      "step": {
+        "set_options": {
+          "data": {
+            "name": "Название",
+            "recommended": "Рекомендуемые настройки модели",
+            "chat_model": "Модель-судья (LLM-as-a-Judge)",
+            "reasoning_effort": "Режим рассуждений (Reasoning)",
+            "temperature": "Температура",
+            "max_tokens": "Максимальное количество токенов в ответе"
+          },
+          "data_description": {
+            "chat_model": "Модель-судья Yandex AI Studio (`LLM-as-a-Judge`) для действия `ai_task.evaluate`. При передаче кадров камер текстовая модель автоматически переключается на `Qwen3.6 35B Vision`.",
+            "reasoning_effort": "Глубина рассуждений перед выставлением оценки (скрытая цепочка мыслей тарифицируется как выходные токены `completion_tokens`).",
+            "temperature": "Рекомендуется `0.0` для детерминированной и воспроизводимой работы модели-судьи (`LLM-as-a-Judge`)."
+          }
+        }
+      }
     }
   },
   "entity": {
@@ -264,6 +291,9 @@
     },
     "invalid_json_response": {
       "message": "Не удалось разобрать структурированный JSON-ответ от Yandex AI Studio"
+    },
+    "invalid_evaluation_response": {
+      "message": "Модель-судья Yandex AI Studio вернула некорректный или неполный результат оценки"
     },
     "empty_image_response": {
       "message": "Alice AI ART не вернул данные изображения в ответе"

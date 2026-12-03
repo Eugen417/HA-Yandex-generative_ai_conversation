@@ -26,3 +26,33 @@ camera_vision_example:
       - media_content_id: media-source://camera/camera.front_door
         media_content_type: image/jpeg
   response_variable: camera_analysis
+
+evaluate_delivery_example:
+  action: ai_task.evaluate
+  data:
+    entity_id: ai_task.yandex_ai_task_evaluate
+    task_name: "Проверка доставки у двери"
+    state: "У входной двери сработал датчик движения и звонок домофона."
+    questions:
+      courier_arrived:
+        type: noul
+        instructions: "Виден ли на снимке курьер с посылкой или коробка у двери?"
+      package_location:
+        type: choice
+        instructions: "Где находится посылка?"
+        criteria:
+          at_door: "Прямо у входной двери"
+          in_hands: "В руках у курьера"
+          not_visible: "Посылки не видно в кадре"
+      urgency:
+        type: score
+        instructions: "Насколько срочно нужно забрать доставку с крыльца?"
+        criteria:
+          - "Действий не требуется"
+          - "Можно забрать при случае"
+          - "Нужно забрать немедленно"
+    attachments:
+      - media_content_id: media-source://camera/camera.front_door
+        media_content_type: image/jpeg
+  response_variable: evaluation
+

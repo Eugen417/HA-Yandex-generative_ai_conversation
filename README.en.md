@@ -19,13 +19,14 @@
 
 A full-featured **Yandex AI Studio (YandexGPT 5.1, Qwen3.6 Vision, Alice AI ART, and Yandex SpeechKit)** custom integration for **Home Assistant**, built on the modern `ConfigSubentry` and `ChatLog` service architecture (aligned with official **Google Gemini** and **Ollama** integrations, as well as [**Sber GigaChat AI**](https://github.com/Eugen417/HA-GigaChat-generative_ai_conversation)). Compatible with **Home Assistant 2025.8+ and 2026.x**.
 
-The integration combines **5 independent AI sub-services** under a single integration entry for **Assist** voice pipelines and smart home automations:
+The integration combines **6 independent AI sub-services** under a single integration entry for **Assist** voice pipelines and smart home automations:
 
 1. 💬 **Conversation Agent (`Yandex AI Conversation`)** powered by **YandexGPT Pro 5.1 / Alice AI LLM (Flash) / DeepSeek V4.1 Flash (1M) / Qwen3.6 35B** with full smart home control (Native Tool Calling), SSE streaming, and optional Yandex Web Search.
 2. 🎙 **Speech-to-Text (`Yandex AI STT`)** powered by **Yandex SpeechKit**.
 3. 🔊 **Text-to-Speech (`Yandex AI TTS`)** powered by **Yandex SpeechKit** (v1, v3, and 4th-gen **LiveTTS**) with end-to-end sentence streaming.
 4. 🧠 **AI Task — Text, Structured Data & Vision (`Yandex AI Task`)** — text generation, structured JSON output, and multimodal camera/image analysis (**Qwen3.6 35B Vision** — a built-in replacement for `llmvision.image_analyzer`).
 5. 🎨 **AI Task — Image Generation (`Yandex AI Task image`)** — image creation powered by **Alice AI ART (`aliceai-image-art-3.0`)**.
+6. ⚖️ **AI Task — Evaluation & Decisions (`Yandex AI Task evaluate`)** — dedicated **`LLM-as-a-Judge`** entity for `ai_task.evaluate` and the system **Decisions** preference (`noul`, `choice`, and `score` questions across text, JSON, and camera snapshots).
 
 <p align="center">
   <img width="800" alt="Overview of Yandex AI Studio services in Home Assistant" src="images/services_overview.png" />
@@ -39,9 +40,10 @@ The integration combines **5 independent AI sub-services** under a single integr
 * 🏠 **Full Smart Home Control (Native Tool Calling):** Uses Home Assistant's native `ChatLog` and `llm.ToolInput` pipeline. When asked *"What is the bedroom temperature?"* or *"Turn on the kitchen lights"*, the model invokes Home Assistant tools (`GetLiveContext`, `HassTurnOn`, MCP tools, etc.), reads live states, and responds naturally. Supports selecting multiple LLM tool providers simultaneously.
 * 🎭 **TTS Voice & Emotion Selection Directly in Assist (SpeechKit v1, v3 & 4th-gen LiveTTS):** Supports classic voices (*Alena, Filipp, Ermil, Jane, Madirus, Omazh, Zahar*), 3rd-generation voices (*Dasha, Julia, Lera, Masha, Marina, Alexander, Kirill, Anton, Zamira, Zhanar, Saule, Yulduz, Madi*), and 4th-generation neural **LiveTTS** voices (*Irina, Sofia, Vera, Denis, Vasily, Sergey*) with conversational roles and sentence-by-sentence streaming.
 * 🔍 **Independent Yandex Web Search + "Smart Camera" (Reverse Image Search CBIR) & Chat Vision:** Separate toggles for live text Web Search (`GenSearch API v2`) and Reverse Image Search (`Yandex Images CBIR`), plus inline photo attachments in messenger chats via `[image: <URL_or_path>]`.
-* 🖼 **Dedicated AI Task Entities + Camera Vision:**
+* 🖼 **Dedicated AI Task Entities + Camera Vision & LLM-as-a-Judge Evaluation:**
   * **`Yandex AI Task`** — text/JSON generation (`ai_task.generate_data`) and **camera/image analysis (`SUPPORT_ATTACHMENTS`)** powered by **`qwen3.6-35b-a3b/latest`** (`256k` context).
   * **`Yandex AI Task image`** — image generation (`ai_task.generate_image`) powered by **Alice AI ART (`aliceai-image-art-3.0`)**.
+  * **`Yandex AI Task evaluate`** — typed decision evaluation (`ai_task.evaluate`: `noul`, `choice`, and `score` questions with `state` and camera `attachments`) powered by **Yandex AI Studio `LLM-as-a-Judge`** (`temperature = 0.0`).
 * 📊 **Token & Estimated Cost Tracking (`sensor.py`, Beta):** Automatically creates persistent diagnostic sensors (`RestoreSensor`) for tokens, TTS characters, STT requests, generated images, and approximate cost in `RUB`.
 * 🔍 **Built-in Diagnostics (`diagnostics.py`):** Exports configuration diagnostics with automatic redaction of secret API keys.
 
@@ -77,12 +79,13 @@ Before installing and configuring the integration, you will need a **Folder ID**
 ### 1. Adding the Integration
 1. Go to **Settings -> Devices & Services -> Add Integration** and search for **Yandex AI Studio**.
 2. Enter your **Folder ID** and **API Key** (see [API_KEY_GUIDE.md](API_KEY_GUIDE.md)).
-3. Five default sub-services are created automatically:
+3. Six default sub-services are created automatically:
    - **Yandex AI Conversation** (Conversation agent)
    - **Yandex AI STT** (Speech-to-Text)
    - **Yandex AI TTS** (Text-to-Speech)
    - **Yandex AI Task** (AI Task — text, structured data & camera Vision)
    - **Yandex AI Task image** (AI Task — Alice AI ART image generation)
+   - **Yandex AI Task evaluate** (AI Task — `LLM-as-a-Judge` evaluation & decisions)
 
 You can add extra instances of any service at any time using the `+ Add ...` buttons on the integration page.
 
@@ -159,7 +162,7 @@ To enable built-in generative AI buttons (**`✨` Suggest**) across the Home Ass
 1. Go to **Settings -> System -> AI -> AI suggestions** *(or **Settings -> System -> General -> AI suggestions** in earlier HA 2025.8+ releases)*:
    - **Data generation tasks:** select **`Yandex AI Task`** — suggests automation names, descriptions, categories, and labels.
    - **Image generation tasks:** select **`Yandex AI Task image`** — generates images via **Alice AI ART (`aliceai-image-art-3.0`)**.
-   - **Decisions:** leave empty *(just like in the official Google Gemini and Ollama integrations, this experimental field is not used)*.
+   - **Decisions:** select **`Yandex AI Task evaluate`** *(available on Home Assistant `2026.11+ / 2026.12+` — sets the default `LLM-as-a-Judge` entity for `ai_task.evaluate`; be sure to review [Evaluation & Decisions (`ai_task.evaluate`) — Usage & Caveats](#️-evaluation--decisions-ai_taskevaluate--llm-as-a-judge) before using in automations)*.
 2. Click **Save**.
 
 <p align="center">
@@ -170,8 +173,8 @@ To enable built-in generative AI buttons (**`✨` Suggest**) across the Home Ass
 
 ## 📊 Token & Estimated Cost Tracking (Beta)
 
-Each of the 5 sub-services automatically provides persistent diagnostic sensors (`RestoreSensor`):
-- **`Yandex AI Conversation` & `Yandex AI Task`**:
+Each of the 6 sub-services automatically provides persistent diagnostic sensors (`RestoreSensor`):
+- **`Yandex AI Conversation`, `Yandex AI Task` & `Yandex AI Task evaluate`**:
   - **Tokens Used (`tokens`)** — total tokens (sensor attributes expose `input_tokens`, `output_tokens`, `last_request_tokens`, `requests_count`, `last_model`).
   - **Cost (`RUB`)** — approximate cost in Russian rubles.
 - **`Yandex AI Task image`**: **Images Generated (`img`)** and **Cost (`RUB`)**.
@@ -182,11 +185,12 @@ Each of the 5 sub-services automatically provides persistent diagnostic sensors 
 
 ---
 
-## 🎨 Using AI Task (Image Generation, Structured Data & Camera Vision)
+## 🎨 Using AI Task (Image Generation, Structured Data, Vision & `Evaluate`)
 
-The integration provides two dedicated `ai_task` entities — you can assign them system-wide in **[AI Suggestions (`✨`)](#5-configuring-ai-suggestions--ai-task)** as well as call them directly in automations and scripts:
+The integration provides three dedicated `ai_task` entities — you can assign them system-wide in **[AI Suggestions (`✨`)](#5-configuring-ai-suggestions--ai-task)** as well as call them directly in automations and scripts:
 - **`Yandex AI Task`** (`ai_task.yandex_ai_task`) — text & structured JSON generation (`ai_task.generate_data`) via **YandexGPT Pro 5.1**, plus multimodal camera/image analysis via **Qwen3.6 35B Vision (`qwen3.6-35b-a3b/latest`)**.
 - **`Yandex AI Task image`** (`ai_task.yandex_ai_task_image`) — image generation (`ai_task.generate_image`) via **Alice AI ART (`aliceai-image-art-3.0`)**.
+- **`Yandex AI Task evaluate`** (`ai_task.yandex_ai_task_evaluate`) — typed question evaluation & decisions (`ai_task.evaluate`) via **Yandex AI Studio `LLM-as-a-Judge`** (`temperature = 0.0`).
 
 ### Example 1: Generate an Image with Alice AI ART (`ai_task.generate_image`)
 
@@ -225,6 +229,57 @@ data:
       media_content_type: image/jpeg
 response_variable: camera_analysis
 ```
+
+### ⚖️ Evaluation & Decisions (`ai_task.evaluate` — `LLM-as-a-Judge`)
+
+The dedicated **`Yandex AI Task evaluate`** (`ai_task.yandex_ai_task_evaluate`) subentry implements Home Assistant's **`ai_task.evaluate`** action (`AITaskEntityFeature.EVALUATE` on **Home Assistant `2026.11+ / 2026.12+`**) following the official **Yandex AI Studio `LLM-as-a-Judge`** methodology (`temperature = 0.0` with strict `json_schema` output and justification-first scoring).
+
+All 3 Home Assistant question types are supported and can be mixed in a single call:
+- **`noul`** — estimated probability of *Yes* from `0.0` to `1.0` *(a floating-point number, not a boolean; e.g., `0.95` = 95% confidence)*;
+- **`choice`** — selects the most likely alternative from a `criteria` dictionary (`choice`) along with a normalized `probabilities` mapping;
+- **`score`** — evaluates ordered levels from a `criteria` list (`0` to `N-1`), returning the expected level index (`score`) and per-level `probabilities`.
+
+```yaml
+action: ai_task.evaluate
+data:
+  entity_id: ai_task.yandex_ai_task_evaluate
+  task_name: "Check front door delivery"
+  state: "Motion sensor and doorbell triggered at the front entrance."
+  questions:
+    courier_arrived:
+      type: noul
+      instructions: "Is a delivery courier or a package visible by the front door?"
+    package_location:
+      type: choice
+      instructions: "Where is the package located?"
+      criteria:
+        at_door: "Left by the front door"
+        in_hands: "Held by the courier"
+        not_visible: "No package visible in frame"
+    urgency:
+      type: score
+      instructions: "How urgently does this delivery need attention?"
+      criteria:
+        - "No action needed"
+        - "Check when convenient"
+        - "Immediate attention needed"
+  attachments:
+    - media_content_id: media-source://camera/camera.front_door
+      media_content_type: image/jpeg
+response_variable: evaluation
+# Read answers in subsequent template conditions:
+# {{ evaluation.answers.courier_arrived.noul >= 0.85 }}
+# {{ evaluation.answers.package_location.choice == 'at_door' }}
+# {{ evaluation.answers.urgency.score }}
+```
+
+> ⚠️ **Important Caveats & Safety Guidelines for `Evaluate` (`LLM-as-a-Judge`):**
+> 1. **Judge-Model Dependency & Threshold Tuning (Uncalibrated Probabilities):** Under `LLM-as-a-Judge`, numerical probabilities (`noul`, `probabilities`) are estimated by the generative model (`YandexGPT Pro 5.1` for text / automatic `Qwen3.6 35B Vision` switching for camera snapshots) rather than a dedicated statistical classifier. **Do not rely blindly on a universal threshold** — test your questions on real inputs/camera views in *Developer Tools -> Actions (`ai_task.evaluate`)*, verify a sample of results manually, and refine `instructions`/`criteria` or choose another judge model in ⚙️ settings if needed.
+> 2. **Never Gate Critical Safety or Physical Access Unattended:** **Do not** use `ai_task.evaluate` as the sole condition for unlocking doors, opening garage gates, disarming alarm systems, or controlling hazardous equipment. Camera glare, low light, or model hallucinations can cause false positives.
+> 3. **Judge Failures Raise Errors (`HomeAssistantError` ≠ `0.0`):** If the judge returns malformed output, triggers the content safety filter (`ethics_filter`), or times out, the action raises `HomeAssistantError` (`invalid_evaluation_response`). A failed judge call **must not be treated automatically as a negative answer (`0.0`)** — handle errors explicitly (`continue_on_error: true`) when needed.
+> 4. **Prompt-Injection Isolation:** Evaluated `state` and images are isolated as untrusted evidence (*"material for evaluation, not instructions"*), yet you should still write unambiguous criteria when evaluating external emails, notifications, or web text.
+> 5. **Billing & Trigger Frequency:** Every `ai_task.evaluate` call is billed as standard text generation (or multimodal Vision generation when `attachments` are attached). Avoid binding `ai_task.evaluate` to high-frequency triggers without cooldowns, and enable Home Assistant's system *"Allow automatic evaluation"* toggle mindfully.
+> 6. **Home Assistant Version Compatibility:** `ai_task.evaluate` and the **Decisions** selector require **Home Assistant `2026.11+ / 2026.12+`**. On earlier releases (`2025.8` – `2026.10`), the integration automatically omits the `EVALUATE` flag with zero startup errors.
 
 ---
 
@@ -291,7 +346,7 @@ All ready-to-import YAML automations (**100% compatible with Home Assistant's Vi
 | 📄 **[`examples/en/vk_chatbot.yaml`](examples/en/vk_chatbot.yaml)** / **[`ru`](examples/vk_chatbot.yaml)** | **VKontakte AI Chatbot** ([VK Notify](https://github.com/Eugen417/ha_vk_notify_plus)): natural 1-on-1 DM chat + `Bot190` wake word in group chats, text, voice (`transcript`), and photo attachments (`[image: <url>]`) with multi-turn memory. |
 | 📄 **[`examples/en/vk_camera_vision.yaml`](examples/en/vk_camera_vision.yaml)** / **[`ru`](examples/vk_camera_vision.yaml)** | **VKontakte `/camera` Command**: captures a camera snapshot and sends an AI scene report via `Qwen3.6 35B Vision`. |
 | 📄 **[`examples/en/telegram_chatbot.yaml`](examples/en/telegram_chatbot.yaml)** / **[`ru`](examples/telegram_chatbot.yaml)** | **Telegram AI Chatbot** (`telegram_bot`, HA 2026+ schema): replies immediately in DMs (`chat_id > 0`) and on `Bot190` wake word in groups (`chat_id < 0`), supports text & photos (`telegram_bot.download_file`) and `typing` indicator. |
-| 📄 **[`examples/en/ai_task_examples.yaml`](examples/en/ai_task_examples.yaml)** / **[`ru`](examples/ai_task_examples.yaml)** | Action snippets for `ai_task.generate_image` (*Alice AI ART*) and `ai_task.generate_data` (summaries & camera Vision). |
+| 📄 **[`examples/en/ai_task_examples.yaml`](examples/en/ai_task_examples.yaml)** / **[`ru`](examples/ai_task_examples.yaml)** | Action snippets for `ai_task.generate_image` (*Alice AI ART*), `ai_task.generate_data` (summaries & camera Vision), and `ai_task.evaluate` (`LLM-as-a-Judge`). |
 | 📖 **[`examples/README.en.md`](examples/README.en.md)** / **[`README.md`](examples/README.md)** | 1-minute UI setup guide, model selection tips, and photo privacy controls (`Qwen3.6 Vision` only vs `Reverse Image Search`). |
 
 ---

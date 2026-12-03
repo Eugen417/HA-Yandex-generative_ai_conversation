@@ -27,6 +27,7 @@ from .const import (
     DEFAULT_STT_MODEL,
     DEFAULT_TTS_VOICE,
     DOMAIN,
+    SUBENTRY_TYPE_AI_TASK_EVALUATE,
 )
 
 
@@ -78,7 +79,7 @@ class YandexSubentryUsageSensor(RestoreSensor):
         self._extra_attrs: dict[str, Any] = {"requests_count": 0}
 
         stype = subentry.subentry_type
-        if stype in ("conversation", "ai_task_data"):
+        if stype in ("conversation", "ai_task_data", SUBENTRY_TYPE_AI_TASK_EVALUATE):
             self._attr_translation_key = "tokens_used"
             self._attr_native_unit_of_measurement = "tokens"
             self._attr_icon = "mdi:counter"

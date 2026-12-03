@@ -51,6 +51,7 @@ from .const import (
     CONF_TTS_SPEED,
     CONF_TTS_VOICE,
     CONF_WEB_SEARCH,
+    DEFAULT_AI_TASK_EVALUATE_NAME,
     DEFAULT_AI_TASK_IMAGE_NAME,
     DEFAULT_AI_TASK_NAME,
     DEFAULT_CHAT_MODEL,
@@ -75,15 +76,18 @@ from .const import (
     IMAGE_MODEL_LABELS,
     IMAGE_MODELS,
     REASONING_EFFORT_OPTIONS,
+    RECOMMENDED_AI_TASK_EVALUATE_OPTIONS,
     RECOMMENDED_AI_TASK_IMAGE_OPTIONS,
     RECOMMENDED_AI_TASK_OPTIONS,
     RECOMMENDED_CONVERSATION_OPTIONS,
+    RECOMMENDED_EVALUATE_TEMPERATURE,
     RECOMMENDED_MAX_TOKENS,
     RECOMMENDED_STT_OPTIONS,
     RECOMMENDED_TEMPERATURE,
     RECOMMENDED_TTS_OPTIONS,
     STT_LANGUAGES,
     STT_MODELS,
+    SUBENTRY_TYPE_AI_TASK_EVALUATE,
     TTS_EMOTION_OPTIONS,
     TTS_VOICE_OPTIONS,
 )
@@ -203,6 +207,12 @@ class YandexAIConfigFlow(ConfigFlow, domain=DOMAIN):
                             "unique_id": None,
                         },
                         {
+                            "subentry_type": SUBENTRY_TYPE_AI_TASK_EVALUATE,
+                            "data": RECOMMENDED_AI_TASK_EVALUATE_OPTIONS,
+                            "title": DEFAULT_AI_TASK_EVALUATE_NAME,
+                            "unique_id": None,
+                        },
+                        {
                             "subentry_type": "stt",
                             "data": RECOMMENDED_STT_OPTIONS,
                             "title": DEFAULT_STT_NAME,
@@ -252,6 +262,7 @@ class YandexAIConfigFlow(ConfigFlow, domain=DOMAIN):
             "tts": YandexAISubentryFlowHandler,
             "ai_task_data": YandexAISubentryFlowHandler,
             "ai_task_image": YandexAISubentryFlowHandler,
+            SUBENTRY_TYPE_AI_TASK_EVALUATE: YandexAISubentryFlowHandler,
         }
 
 
@@ -272,7 +283,12 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
         """Fetch live models list from /v1/models once per subentry flow."""
         if self._discovered_models is not None:
             return self._discovered_models
-        if self._subentry_type not in ("conversation", "ai_task_data", "ai_task_image"):
+        if self._subentry_type not in (
+            "conversation",
+            "ai_task_data",
+            "ai_task_image",
+            SUBENTRY_TYPE_AI_TASK_EVALUATE,
+        ):
             self._discovered_models = []
             return []
 
@@ -315,6 +331,8 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
                     options = RECOMMENDED_AI_TASK_OPTIONS.copy()
                 elif self._subentry_type == "ai_task_image":
                     options = RECOMMENDED_AI_TASK_IMAGE_OPTIONS.copy()
+                elif self._subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
+                    options = RECOMMENDED_AI_TASK_EVALUATE_OPTIONS.copy()
                 else:
                     options = RECOMMENDED_CONVERSATION_OPTIONS.copy()
             else:
@@ -362,6 +380,11 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
                     user_input[CONF_REASONING_EFFORT] = DEFAULT_REASONING_EFFORT
                 elif self._subentry_type == "ai_task_image":
                     user_input[CONF_IMAGE_MODEL] = DEFAULT_IMAGE_MODEL
+                elif self._subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
+                    user_input[CONF_CHAT_MODEL] = DEFAULT_CHAT_MODEL
+                    user_input[CONF_TEMPERATURE] = RECOMMENDED_EVALUATE_TEMPERATURE
+                    user_input[CONF_MAX_TOKENS] = RECOMMENDED_MAX_TOKENS
+                    user_input[CONF_REASONING_EFFORT] = DEFAULT_REASONING_EFFORT
 
             if self._is_new:
                 return self.async_create_entry(
@@ -405,6 +428,8 @@ def _yandex_config_option_schema(
             default_name = DEFAULT_AI_TASK_NAME
         elif subentry_type == "ai_task_image":
             default_name = DEFAULT_AI_TASK_IMAGE_NAME
+        elif subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
+            default_name = DEFAULT_AI_TASK_EVALUATE_NAME
         else:
             default_name = DEFAULT_CONVERSATION_NAME
         schema: dict[Any, Any] = {
@@ -684,6 +709,60 @@ def _yandex_config_option_schema(
                             options=image_model_choices,
                             mode=SelectSelectorMode.DROPDOWN,
                             custom_value=True,
+                        )
+                    ),
+                }
+            )
+    elif subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
+        schema.update(
+            {
+                vol.Optional(
+                    CONF_RECOMMENDED,
+                    default=options.get(CONF_RECOMMENDED, True),
+                ): BooleanSelector(),
+            }
+        )
+        if not options.get(CONF_RECOMMENDED, True):
+            schema.update(
+                {
+                    vol.Optional(
+                        CONF_CHAT_MODEL,
+                        default=options.get(CONF_CHAT_MODEL, DEFAULT_CHAT_MODEL),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=chat_model_choices,
+                            mode=SelectSelectorMode.DROPDOWN,
+                            custom_value=True,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_REASONING_EFFORT,
+                        default=options.get(
+                            CONF_REASONING_EFFORT, DEFAULT_REASONING_EFFORT
+                        ),
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=REASONING_EFFORT_OPTIONS,
+                            mode=SelectSelectorMode.DROPDOWN,
+                            translation_key=CONF_REASONING_EFFORT,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_TEMPERATURE,
+                        default=options.get(
+                            CONF_TEMPERATURE, RECOMMENDED_EVALUATE_TEMPERATURE
+                        ),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0.0, max=1.0, step=0.05, mode=NumberSelectorMode.SLIDER
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_MAX_TOKENS,
+                        default=options.get(CONF_MAX_TOKENS, RECOMMENDED_MAX_TOKENS),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=100, max=8000, step=100, mode=NumberSelectorMode.BOX
                         )
                     ),
                 }

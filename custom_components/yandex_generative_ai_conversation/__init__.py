@@ -207,9 +207,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         sub,
                         data=dict(RECOMMENDED_AI_TASK_EVALUATE_OPTIONS),
                     )
-                elif (
-                    int(sub.data.get(CONF_MAX_TOKENS, 0) or 0)
-                    == RECOMMENDED_MAX_TOKENS
+                elif int(sub.data.get(CONF_MAX_TOKENS, 0) or 0) in (
+                    RECOMMENDED_MAX_TOKENS,
+                    4096,
                 ):
                     updated_eval = dict(sub.data)
                     updated_eval[CONF_MAX_TOKENS] = RECOMMENDED_EVALUATE_MAX_TOKENS

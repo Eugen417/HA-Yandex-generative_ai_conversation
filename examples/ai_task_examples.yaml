@@ -28,31 +28,46 @@ camera_vision_example:
   response_variable: camera_analysis
 
 evaluate_delivery_example:
-  action: ai_task.evaluate
-  data:
-    entity_id: ai_task.yandex_ai_task_evaluate
-    task_name: "Проверка доставки у двери"
-    state: "У входной двери сработал датчик движения и звонок домофона."
-    questions:
-      courier_arrived:
-        type: noul
-        instructions: "Виден ли на снимке курьер с посылкой или коробка у двери?"
-      package_location:
-        type: choice
-        instructions: "Где находится посылка?"
-        criteria:
-          at_door: "Прямо у входной двери"
-          in_hands: "В руках у курьера"
-          not_visible: "Посылки не видно в кадре"
-      urgency:
-        type: score
-        instructions: "Насколько срочно нужно забрать доставку с крыльца?"
-        criteria:
-          - "Действий не требуется"
-          - "Можно забрать при случае"
-          - "Нужно забрать немедленно"
-    attachments:
-      - media_content_id: media-source://camera/camera.front_door
-        media_content_type: image/jpeg
-  response_variable: evaluation
+  alias: "Проверка доставки: оценка состояния и местоположения"
+  triggers: []
+  conditions: []
+  actions:
+    - action: ai_task.evaluate
+      data:
+        entity_id: ai_task.yandex_ai_task_evaluate
+        task_name: Проверка доставки
+        questions:
+          delivered:
+            type: noul
+            instructions: Посылка прибыла?
+          location:
+            type: choice
+            instructions: Где оставили посылку?
+            criteria:
+              door: У входной двери
+              other: В другом месте
+          attention:
+            type: score
+            instructions: Насколько срочно эта доставка требует внимания?
+            criteria:
+              - Действий не требуется
+              - Скоро потребуются действия
+              - Требуются немедленные действия
+        attachments:
+          - media_content_id: media-source://camera/camera.front_door
+            media_content_type: image/jpeg
+      response_variable: evaluation
+    - action: persistent_notification.create
+      data:
+        notification_id: delivery_eval_result
+        title: "📦 Проверка доставки"
+        message: >-
+          {% set p = (evaluation.answers.delivered.noul * 100) | round(0) %}
+          {% set loc_map = {'door': 'У входной двери', 'other': 'В другом месте'} %}
+          {% set urg_idx = evaluation.answers.attention.score | round(0) | int %}
+          {% set urg_map = ['Действий не требуется', 'Скоро потребуются действия', 'Требуются немедленные действия'] %}
+          **Посылка в кадре:** {{ '✅ Да' if evaluation.answers.delivered.noul >= 0.6 else '❌ Нет' }} ({{ p }}%)
+          **Местоположение:** {{ loc_map.get(evaluation.answers.location.choice, evaluation.answers.location.choice) }}
+          **Срочность:** {{ urg_map[urg_idx] }} ({{ evaluation.answers.attention.score }} из 2)
+  mode: single
 

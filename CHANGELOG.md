@@ -4,16 +4,16 @@
 
 ## [1.4.0b1] - 2026-12-03
 
-### Служба оценки и решений `Yandex AI Task evaluate` (`LLM-as-a-Judge`) и рефакторинг `ai_task.py`
+### Служба оценки ИИ `Yandex AI Task evaluate` и рефакторинг `ai_task.py`
 - **Новая 6-я служба `Yandex AI Task evaluate` (`ai_task_evaluate`, по аналогии с `OpenAI`) для `ai_task.evaluate` и системного поля «Решения» (`Decisions`)**:
-  - Добавлен класс `YandexAIEvaluationEntity` (`AITaskEntityFeature.EVALUATE | SUPPORT_ATTACHMENTS`) с безопасной обратной совместимостью для `Home Assistant 2025.8+` и нативной активацией в `HA 2026.11+ / 2026.12+`.
-  - Реализована методология **Yandex AI Studio `LLM-as-a-Judge`** (`temperature = 0.0`, `RECOMMENDED_EVALUATE_MAX_TOKENS = 8000`, порядок `image_url -> text` + визуальная фиксация `"observation"` перед `"answers"` и `/no_think` по умолчанию для `Qwen3.6 Vision`, автоповтор на оборванном JSON при `finish_reason == "length"`, изоляция `<evaluated_state>` от prompt-инъекций и диагностика `{details}`).
+  - Добавлен класс `YandexAIEvaluationEntity` (`AITaskEntityFeature.EVALUATE | SUPPORT_ATTACHMENTS`) с безопасной обратной совместимостью для `Home Assistant 2025.8+` и нативной активацией в `HA 2026.11+`.
+  - Реализована оценка по тексту/JSON (`state`) и камерам (`attachments`): `temperature = 0.0`, `RECOMMENDED_EVALUATE_MAX_TOKENS = 8000`, порядок `image_url -> text` + якорное поле `"observation"` перед `"answers"` и `/no_think` по умолчанию для `Qwen3.6 Vision`, автоповтор на оборванном JSON при `finish_reason == "length"`, изоляция `<evaluated_state>` и диагностика `{details}`.
   - Поддержаны все 3 типа вопросов Home Assistant (`noul`, `choice`, `score`), мультимодальные вложения камер (`attachments` с автопереключением на `Qwen3.6 35B Vision`) и диагностические сенсоры расхода токенов и стоимости (`RUB`).
   - Добавлена полная RU/EN локализация сабэнтри `ai_task_evaluate` и исключения `invalid_evaluation_response` (`160/160` ключей в `strings.json`, `en.json`, `ru.json`).
 - **Рефакторинг и чистота кода `ai_task.py` и `__init__.py` (`Refs #1`)**:
   - Очистка Markdown-блоков JSON вынесена в регулярное выражение `_strip_markdown_code_fence`, `assert` в `_async_generate_image` заменён на явную проверку с `HomeAssistantError`, убрано искусственное усечение промпта до 500 символов при генерации изображений, сохранён пользовательский выбор `image_model` при `recommended = False`.
 - **Документация и примеры (`README.md`, `README.en.md`, `examples/ai_task_examples.yaml`, `Refs #3`)**:
-  - Добавлено подробное руководство по использованию `ai_task.evaluate`, настройке поля **«Решения» (`Decisions`)**, готовые YAML-примеры и развёрнутый блок предостережений по режиму `LLM-as-a-Judge` (подбор порога на своих данных, запрет на безнадзорное управление замками/воротами/охраной, обработка ошибок судьи и тарификация).
+  - Добавлено руководство по `ai_task.evaluate` и настройке поля **«Решения» (`Decisions`)**, пример автоматизации с выводом результата в уведомления HA и блок ограничений/предостережений.
 
 ## [1.3.3] - 2026-11-29
 

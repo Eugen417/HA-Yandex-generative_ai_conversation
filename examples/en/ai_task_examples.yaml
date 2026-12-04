@@ -28,31 +28,45 @@ camera_vision_example:
   response_variable: camera_analysis
 
 evaluate_delivery_example:
-  action: ai_task.evaluate
-  data:
-    entity_id: ai_task.yandex_ai_task_evaluate
-    task_name: "Check front door delivery"
-    state: "Motion sensor and doorbell triggered at the front entrance."
-    questions:
-      courier_arrived:
-        type: noul
-        instructions: "Is a delivery courier or a package visible by the front door?"
-      package_location:
-        type: choice
-        instructions: "Where is the package located?"
-        criteria:
-          at_door: "Left by the front door"
-          in_hands: "Held by the courier"
-          not_visible: "No package visible in frame"
-      urgency:
-        type: score
-        instructions: "How urgently does this delivery need attention?"
-        criteria:
-          - "No action needed"
-          - "Check when convenient"
-          - "Immediate attention needed"
-    attachments:
-      - media_content_id: media-source://camera/camera.front_door
-        media_content_type: image/jpeg
-  response_variable: evaluation
+  alias: "Check front door delivery"
+  triggers: []
+  conditions: []
+  actions:
+    - action: ai_task.evaluate
+      data:
+        entity_id: ai_task.yandex_ai_task_evaluate
+        task_name: Check delivery
+        questions:
+          delivered:
+            type: noul
+            instructions: Has the package arrived?
+          location:
+            type: choice
+            instructions: Where was the package left?
+            criteria:
+              door: At the front door
+              other: Somewhere else
+          attention:
+            type: score
+            instructions: How urgently does this delivery need attention?
+            criteria:
+              - No action needed
+              - Action needed soon
+              - Immediate action needed
+        attachments:
+          - media_content_id: media-source://camera/camera.front_door
+            media_content_type: image/jpeg
+      response_variable: evaluation
+    - action: persistent_notification.create
+      data:
+        notification_id: delivery_eval_result
+        title: "📦 Delivery Check"
+        message: >-
+          {% set p = (evaluation.answers.delivered.noul * 100) | round(0) %}
+          {% set urg_idx = evaluation.answers.attention.score | round(0) | int %}
+          {% set urg_map = ['No action needed', 'Action needed soon', 'Immediate action needed'] %}
+          **Package visible:** {{ '✅ Yes' if evaluation.answers.delivered.noul >= 0.6 else '❌ No' }} ({{ p }}%)
+          **Location:** {{ evaluation.answers.location.choice }}
+          **Urgency:** {{ urg_map[urg_idx] }} ({{ evaluation.answers.attention.score }} / 2)
+  mode: single
 

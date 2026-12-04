@@ -168,25 +168,25 @@
       "abort": {
         "entry_not_loaded": "Cannot configure while entry is not loaded."
       },
-      "entry_type": "AI task (evaluation & decisions)",
+      "entry_type": "AI task evaluation",
       "initiate_flow": {
         "reconfigure": "Reconfigure AI task evaluation",
-        "user": "Add AI task (evaluation & decisions)"
+        "user": "Add AI task evaluation"
       },
       "step": {
         "set_options": {
           "data": {
             "name": "Name",
             "recommended": "Recommended model settings",
-            "chat_model": "Judge Model (LLM-as-a-Judge)",
+            "chat_model": "Model",
             "reasoning_effort": "Reasoning mode",
             "temperature": "Temperature",
             "max_tokens": "Maximum tokens to return in response"
           },
           "data_description": {
-            "chat_model": "Selects the Yandex AI Studio judge model (`LLM-as-a-Judge`) for `ai_task.evaluate`. Camera/image attachments automatically switch to `Qwen3.6 35B Vision` when a text-only model is chosen.",
-            "reasoning_effort": "Depth of internal chain-of-thought reasoning before scoring (hidden thoughts are billed as `completion_tokens`).",
-            "temperature": "Recommended `0.0` for deterministic and reproducible `LLM-as-a-Judge` evaluations."
+            "chat_model": "Model used for `ai_task.evaluate`. Camera attachments automatically switch to `Qwen3.6 35B Vision` when a text-only model is selected.",
+            "reasoning_effort": "Depth of internal chain-of-thought reasoning (hidden thoughts are billed as `completion_tokens`).",
+            "temperature": "Default `0.0` for reproducible results."
           }
         }
       }
@@ -293,7 +293,7 @@
       "message": "Failed to parse structured JSON response from Yandex AI Studio"
     },
     "invalid_evaluation_response": {
-      "message": "Yandex AI Studio judge model returned an invalid or incomplete evaluation response: {details}"
+      "message": "Failed to evaluate AI task: {details}"
     },
     "empty_image_response": {
       "message": "Alice AI ART did not return image data in the response"

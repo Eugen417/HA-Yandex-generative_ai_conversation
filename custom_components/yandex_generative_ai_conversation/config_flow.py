@@ -354,6 +354,11 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
                     else self._get_reconfigure_subentry().data.copy()
                 )
                 options = {**base_opts, **user_input}
+                if (
+                    self._subentry_type == "conversation"
+                    and CONF_LLM_HASS_API not in user_input
+                ):
+                    options[CONF_LLM_HASS_API] = []
                 schema = _yandex_config_option_schema(
                     self.hass,
                     self._is_new,
@@ -491,9 +496,12 @@ def _yandex_config_option_schema(
                 vol.Optional(
                     CONF_LLM_HASS_API,
                     description={"suggested_value": suggested_apis},
-                    default=suggested_apis,
                 ): SelectSelector(
-                    SelectSelectorConfig(options=hass_apis, multiple=True)
+                    SelectSelectorConfig(
+                        options=hass_apis,
+                        multiple=True,
+                        mode=SelectSelectorMode.LIST,
+                    )
                 ),
                 vol.Optional(
                     CONF_WEB_SEARCH,

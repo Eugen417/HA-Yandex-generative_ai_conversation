@@ -5,13 +5,15 @@
 <h1 align="center">Yandex AI Studio Integration for Home Assistant</h1>
 <h2 align="center">Make your smart home truly intelligent with Yandex AI Studio!</h2>
 
+<!-- ha-marketplace:exclude-start -->
 <p align="center">
-  <a href="https://github.com/hacs/integration"><img alt="hacs_badge" src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" /></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace/"><img alt="Marketplace" src="https://img.shields.io/badge/Marketplace-Default-41BDF5.svg" /></a>
   <a href="https://github.com/Eugen417/HA-Yandex-generative_ai_conversation/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/Eugen417/HA-Yandex-generative_ai_conversation" /></a>
   <a href="https://github.com/Eugen417/HA-Yandex-generative_ai_conversation/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Eugen417/HA-Yandex-generative_ai_conversation/total" /></a>
   <a href="https://www.home-assistant.io/"><img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-2025.8%2B%20%7C%202026.x-blue.svg" /></a>
-  <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
 </p>
+<!-- ha-marketplace:exclude-end -->
 
 <p align="center">
   <a href="README.md">🇷🇺 Русский</a> | <b>🇬🇧 English</b>
@@ -59,18 +61,22 @@ Before installing and configuring the integration, you will need a **Folder ID**
 
 ## 📦 Installation
 
-### Option 1: Via HACS / Marketplace (Recommended)
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Eugen417&repository=HA-Yandex-generative_ai_conversation&category=integration)
+<!-- ha-marketplace:exclude-end -->
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Eugen417&repository=HA-Yandex-generative_ai_conversation&category=integration)
+1. Open **Settings → Marketplace** in Home Assistant, search for **Yandex AI Studio**, and click **Install**.
+2. Restart Home Assistant.
 
-1. Click the button above or open **HACS / Marketplace** in your Home Assistant instance.
-2. Search for **Yandex AI Studio**, click **Download**, and **restart Home Assistant**.
-
-### Option 2: Manual Installation
+<!-- ha-marketplace:exclude-start -->
+<details>
+<summary>Manual Installation</summary>
 
 1. Download this repository (ZIP archive).
 2. Copy `custom_components/yandex_generative_ai_conversation` into your Home Assistant `/config/custom_components/` directory.
-3. **Restart Home Assistant**.
+3. Restart Home Assistant.
+</details>
+<!-- ha-marketplace:exclude-end -->
 
 ---
 

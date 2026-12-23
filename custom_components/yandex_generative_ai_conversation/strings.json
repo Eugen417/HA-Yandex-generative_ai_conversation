@@ -66,9 +66,9 @@
             "prompt": "Instruct how the LLM should respond. This can be a template.",
             "llm_hass_api": "**Device control** gives access to entities exposed to voice assistants and works on physical voice satellites (`ESP32-S3-Box-3`, `Voice PE`, `Wyoming`). ⚠️ **Home Assistant** is restricted by HA Core to **logged-in admins in browser/app only** — do NOT select it on agents assigned to voice satellites (otherwise satellite requests fail with `Unauthorized`). Clear all selections for pure VK / Telegram chatbots.",
             "web_search": "Allows the agent to search the internet via Yandex Search (`search-api.webSearch.user` role). **Token & cost impact:** adds ~100 input tokens per turn for the tool schema; when triggered, performs a paid search (~0.915 RUB) + a 2nd LLM pass with found web pages (+500–2000 tokens). Keep **Off** on smart-home control agents (with large entity lists) and turn **On** on a separate VK / Telegram bot agent.",
-            "image_search": "Allows reverse image search via Yandex Images CBIR (`yandex_image_search`, ~0.915 RUB per search) to identify products, plants, or parts on attached photos. When **Off**, attached photos are analyzed locally by `Qwen3.6 Vision` only without sending them to Yandex Images search.",
+            "image_search": "Allows reverse image search via Yandex Images CBIR (`yandex_image_search`, ~0.915 RUB per search) to identify products, plants, or parts on attached photos. When **Off**, attached photos are analyzed locally by `Qwen4 35B Vision` only without sending them to Yandex Images search.",
             "streaming": "Streams text chunks in real time so Assist starts TTS voice playback immediately (~0.5–1s instead of waiting for the full text). **Does NOT increase token usage or billing cost.**",
-            "reasoning_effort": "Depth of internal chain-of-thought reasoning before answering (`Qwen3.6`, `DeepSeek V4.1`, `Alice AI LLM`). **Token impact:** hidden reasoning thoughts are billed as output tokens (`completion_tokens`) and can increase token usage 2–5x."
+            "reasoning_effort": "Depth of internal chain-of-thought reasoning before answering (`Qwen4 35B`, `DeepSeek V4.1`, `GLM 5.4`, `Alice AI LLM`). **Token impact:** hidden reasoning thoughts are billed as output tokens (`completion_tokens`) and can increase token usage 2–5x."
           }
         }
       }
@@ -184,7 +184,7 @@
             "max_tokens": "Maximum tokens to return in response"
           },
           "data_description": {
-            "chat_model": "Model used for `ai_task.evaluate`. Camera attachments automatically switch to `Qwen3.6 35B Vision` when a text-only model is selected.",
+            "chat_model": "Model used for `ai_task.evaluate` (recommended default: `Qwen4 35B Vision`). Camera attachments automatically switch to `Qwen4 35B Vision` when a text-only model is selected.",
             "reasoning_effort": "Depth of internal chain-of-thought reasoning (hidden thoughts are billed as `completion_tokens`).",
             "temperature": "Default `0.0` for reproducible results."
           }
@@ -300,6 +300,9 @@
     },
     "image_generation_error": {
       "message": "Image generation failed: {details}"
+    },
+    "model_access_forbidden": {
+      "message": "Access to model {model} is forbidden (HTTP 403). Select another active model from the list or verify your service account roles (ai.models.user / ai.languageModels.user) and Yandex AI Studio billing status."
     },
     "yandex_api_error": {
       "message": "Yandex AI Studio API error: {details}"

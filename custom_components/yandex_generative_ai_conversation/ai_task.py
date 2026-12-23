@@ -24,6 +24,7 @@ from homeassistant.helpers.json import json_dumps
 from homeassistant.util.json import json_loads
 
 from .const import (
+    CHAT_MODELS,
     CONF_CHAT_MODEL,
     CONF_IMAGE_MODEL,
     CONF_MAX_TOKENS,
@@ -35,6 +36,7 @@ from .const import (
     DEFAULT_REASONING_EFFORT,
     DEFAULT_VISION_MODEL,
     DOMAIN,
+    FALLBACK_VISION_MODEL,
     IMAGE_GENERATION_COST_RUB,
     RECOMMENDED_EVALUATE_MAX_TOKENS,
     RECOMMENDED_EVALUATE_TEMPERATURE,
@@ -46,6 +48,7 @@ from .helpers import (
     build_model_uri,
     build_yandex_headers,
     detect_image_mime,
+    migrate_disabled_chat_model,
     read_and_normalize_image_path,
 )
 
@@ -340,7 +343,7 @@ class YandexAITaskEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
         default_model = (
             DEFAULT_IMAGE_MODEL
             if subentry.subentry_type == "ai_task_image"
-            else DEFAULT_CHAT_MODEL
+            else DEFAULT_VISION_MODEL
         )
         super().__init__(entry, subentry, default_model)
         if subentry.subentry_type == "ai_task_image":
@@ -516,7 +519,7 @@ class YandexAIEvaluationEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
 
     def __init__(self, entry: ConfigEntry, subentry: ConfigSubentry) -> None:
         """Initialize the evaluation entity."""
-        super().__init__(entry, subentry, DEFAULT_CHAT_MODEL)
+        super().__init__(entry, subentry, DEFAULT_VISION_MODEL)
         self._attr_supported_features = (
             _EVALUATE_FEATURE | ai_task.AITaskEntityFeature.SUPPORT_ATTACHMENTS
         )
@@ -555,7 +558,7 @@ class YandexAIEvaluationEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
         effective_model = model_name
         if loaded_images and not any(
             tag in effective_model.lower()
-            for tag in ("qwen3.6", "deepseek-v4.1", "gemma", "vl")
+            for tag in ("qwen4", "qwen3.6", "deepseek-v4.1", "vl")
         ):
             effective_model = DEFAULT_VISION_MODEL
 
@@ -583,7 +586,7 @@ class YandexAIEvaluationEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
                 f"<evaluated_state>\n{state_str}\n</evaluated_state>"
             )
         prompt_sections.append(f"Questions (JSON):\n{json_dumps(questions_spec)}")
-        if "qwen3" in effective_model.lower() and reasoning_effort not in (
+        if any(q in effective_model.lower() for q in ("qwen4", "qwen3")) and reasoning_effort not in (
             "low",
             "medium",
             "high",
@@ -611,13 +614,19 @@ class YandexAIEvaluationEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
     ) -> ai_task.EvaluationTaskResult:
         """Evaluate typed questions (noul, choice, score)."""
         options = self.subentry.data
+        canonical_bases = {m.removesuffix("/latest"): m for m in CHAT_MODELS}
         if options.get(CONF_RECOMMENDED):
-            model_name = DEFAULT_CHAT_MODEL
+            model_name = DEFAULT_VISION_MODEL
             temperature = float(RECOMMENDED_EVALUATE_TEMPERATURE)
             max_tokens = int(RECOMMENDED_EVALUATE_MAX_TOKENS)
             reasoning_effort = DEFAULT_REASONING_EFFORT
         else:
-            model_name = str(options.get(CONF_CHAT_MODEL, DEFAULT_CHAT_MODEL))
+            raw_model = migrate_disabled_chat_model(
+                str(options.get(CONF_CHAT_MODEL, DEFAULT_VISION_MODEL))
+            )
+            model_name = canonical_bases.get(
+                raw_model.removesuffix("/latest"), raw_model
+            )
             temperature = float(
                 options.get(CONF_TEMPERATURE, RECOMMENDED_EVALUATE_TEMPERATURE)
             )
@@ -631,9 +640,11 @@ class YandexAIEvaluationEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
         effective_model, user_content = await self._async_prepare_eval_prompt(
             task, model_name, reasoning_effort
         )
+        auto_switched_vision = effective_model != model_name
 
         is_thinking_model = any(
-            t in effective_model.lower() for t in ("qwen3", "deepseek-v4")
+            t in effective_model.lower()
+            for t in ("qwen4", "qwen3", "deepseek-v4", "glm-5")
         )
         cur_max_tokens = (
             max(max_tokens, RECOMMENDED_EVALUATE_MAX_TOKENS)
@@ -723,16 +734,38 @@ class YandexAIEvaluationEntity(ai_task.AITaskEntity, YandexAIBaseLLMEntity):
                             },
                         )
 
+                    if resp.status == 403:
+                        err_text = await resp.text()
+                        if (
+                            auto_switched_vision
+                            and effective_model == DEFAULT_VISION_MODEL
+                        ):
+                            effective_model = FALLBACK_VISION_MODEL
+                            continue
+                        _LOGGER.error(
+                            "Yandex Evaluate API 403 Forbidden for model '%s': %s",
+                            effective_model,
+                            err_text,
+                        )
+                        raise HomeAssistantError(
+                            translation_domain=DOMAIN,
+                            translation_key="model_access_forbidden",
+                            translation_placeholders={"model": effective_model},
+                        )
+
                     if resp.status != 200:
                         err_text = await resp.text()
                         _LOGGER.error(
-                            "Yandex Evaluate API error %s: %s", resp.status, err_text
+                            "Yandex Evaluate API error %s (model=%s): %s",
+                            resp.status,
+                            effective_model,
+                            err_text,
                         )
                         raise HomeAssistantError(
                             translation_domain=DOMAIN,
                             translation_key="yandex_api_error",
                             translation_placeholders={
-                                "details": f"HTTP {resp.status}: {err_text[:200]}"
+                                "details": f"HTTP {resp.status} ({effective_model}): {err_text[:180]}"
                             },
                         )
 

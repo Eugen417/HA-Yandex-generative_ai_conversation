@@ -22,12 +22,12 @@ from .const import (
     CONF_RECOMMENDED,
     CONF_STT_MODEL,
     CONF_TTS_VOICE,
-    DEFAULT_CHAT_MODEL,
     DEFAULT_IMAGE_MODEL,
     DEFAULT_STT_MODEL,
     DEFAULT_TTS_VOICE,
     DOMAIN,
     SUBENTRY_TYPE_AI_TASK_EVALUATE,
+    get_recommended_model,
 )
 
 
@@ -41,9 +41,10 @@ def _subentry_default_model(subentry: ConfigSubentry) -> str:
         return str(subentry.data.get(CONF_STT_MODEL) or DEFAULT_STT_MODEL)
     if subentry.subentry_type == "tts":
         return str(subentry.data.get(CONF_TTS_VOICE) or DEFAULT_TTS_VOICE)
+    rec_model = get_recommended_model(subentry.subentry_type)
     if subentry.data.get(CONF_RECOMMENDED):
-        return DEFAULT_CHAT_MODEL
-    return str(subentry.data.get(CONF_CHAT_MODEL) or DEFAULT_CHAT_MODEL)
+        return rec_model
+    return str(subentry.data.get(CONF_CHAT_MODEL) or rec_model)
 
 
 async def async_setup_entry(

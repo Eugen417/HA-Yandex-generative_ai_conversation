@@ -13,6 +13,7 @@ from homeassistant.helpers import (
 )
 
 from .const import (
+    CHAT_MODELS,
     CONF_CHAT_MODEL,
     CONF_IMAGE_MODEL,
     CONF_LLM_HASS_API,
@@ -47,7 +48,9 @@ from .const import (
     RECOMMENDED_TEMPERATURE,
     RECOMMENDED_TTS_OPTIONS,
     SUBENTRY_TYPE_AI_TASK_EVALUATE,
+    get_recommended_model,
 )
+from .helpers import is_disabled_chat_model, migrate_disabled_chat_model
 
 _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -219,6 +222,40 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         data=updated_eval,
                     )
 
+    canonical_bases = {m.removesuffix("/latest"): m for m in CHAT_MODELS}
+    for sub in list(entry.subentries.values()):
+        if sub.subentry_type in (
+            "conversation",
+            "ai_task_data",
+            SUBENTRY_TYPE_AI_TASK_EVALUATE,
+        ):
+            rec_for_sub = get_recommended_model(sub.subentry_type)
+            raw_m = str(sub.data.get(CONF_CHAT_MODEL, "")).strip()
+            if sub.data.get(CONF_RECOMMENDED, True):
+                if raw_m != rec_for_sub:
+                    updated_sub = dict(sub.data)
+                    updated_sub[CONF_CHAT_MODEL] = rec_for_sub
+                    hass.config_entries.async_update_subentry(
+                        entry, sub, data=updated_sub
+                    )
+            elif raw_m:
+                migrated = migrate_disabled_chat_model(raw_m)
+                base_m = migrated.removesuffix("/latest")
+                if base_m in canonical_bases:
+                    migrated = canonical_bases[base_m]
+                if migrated != raw_m:
+                    _LOGGER.info(
+                        "Migrated subentry '%s' model from '%s' to '%s'",
+                        sub.title,
+                        raw_m,
+                        migrated,
+                    )
+                    updated_sub = dict(sub.data)
+                    updated_sub[CONF_CHAT_MODEL] = migrated
+                    hass.config_entries.async_update_subentry(
+                        entry, sub, data=updated_sub
+                    )
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Ensure device registry model labels match current subentry models
@@ -235,6 +272,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             None,
         )
         if dev is not None:
+            rec_for_sub = get_recommended_model(sub.subentry_type)
             if sub.subentry_type == "ai_task_image":
                 dev_model = str(sub.data.get("image_model") or DEFAULT_IMAGE_MODEL)
             elif sub.subentry_type == "stt":
@@ -242,9 +280,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             elif sub.subentry_type == "tts":
                 dev_model = str(sub.data.get(CONF_TTS_VOICE) or DEFAULT_TTS_VOICE)
             elif sub.data.get("recommended"):
-                dev_model = DEFAULT_CHAT_MODEL
+                dev_model = rec_for_sub
             else:
-                dev_model = str(sub.data.get(CONF_CHAT_MODEL) or DEFAULT_CHAT_MODEL)
+                dev_model = str(sub.data.get(CONF_CHAT_MODEL) or rec_for_sub)
             if dev.model != dev_model:
                 device_registry.async_update_device(dev.id, model=dev_model)
 

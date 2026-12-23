@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from collections.abc import Iterable
 import io
 import json
 import logging
@@ -21,7 +22,11 @@ except ImportError:
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import DEFAULT_CHAT_MODEL
+from .const import (
+    DEFAULT_CHAT_MODEL,
+    DEFAULT_VISION_MODEL,
+    DISABLED_CHAT_MODEL_PREFIXES,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,10 +87,17 @@ def build_yandex_headers(
 
 
 def build_model_uri(folder_id: str, model_name: str, prefix: str = "gpt") -> str:
-    """Build full Yandex model URI (e.g. gpt://<folder_id>/yandexgpt-5.1)."""
+    """Build full Yandex model URI (ensuring /latest version segment for gpt:// models)."""
     clean_model = model_name.strip()
     if "://" in clean_model:
+        if prefix == "gpt":
+            scheme, _, rest = clean_model.partition("://")
+            parts = rest.split("/")
+            if scheme == "gpt" and len(parts) == 2 and parts[0] and parts[1]:
+                return f"gpt://{parts[0]}/{parts[1]}/latest"
         return clean_model
+    if prefix == "gpt" and "/" not in clean_model:
+        clean_model = f"{clean_model}/latest"
     clean_folder = folder_id.strip()
     return f"{prefix}://{clean_folder}/{clean_model}"
 
@@ -157,32 +169,132 @@ async def async_validate_credentials_and_fetch_models(
     return []
 
 
+def is_disabled_chat_model(model_id: str) -> bool:
+    """Return True if a model URI/name has been decommissioned or is not a Chat Completions LLM."""
+    short = model_id.strip().lower()
+    if "://" in short:
+        parts = short.split("://", 1)[1].split("/", 1)
+        short = parts[1] if len(parts) == 2 else parts[0]
+    if not short:
+        return True
+    if (
+        "@" in short
+        or short.endswith("/deprecated")
+        or short.startswith(("speech-realtime", "text-embeddings", "text-search-"))
+    ):
+        return True
+    base = short.split("/", 1)[0]
+    return base.startswith(DISABLED_CHAT_MODEL_PREFIXES)
+
+
+def migrate_disabled_chat_model(model_id: str) -> str:
+    """Map decommissioned Yandex model IDs to active base-instance replacements."""
+    clean = model_id.strip()
+    if not clean:
+        return DEFAULT_CHAT_MODEL
+    if not is_disabled_chat_model(clean):
+        return clean
+    lowered = clean.lower()
+    if "lite" in lowered or "deepseek" in lowered:
+        return "deepseek-v4.1-flash/latest"
+    if "gemma" in lowered or "qwen" in lowered:
+        return DEFAULT_VISION_MODEL
+    return DEFAULT_CHAT_MODEL
+
+
 def normalize_discovered_models(
     raw_model_ids: list[str],
     folder_id: str,
     prefix: str = "gpt",
 ) -> list[str]:
-    """Extract short model names from discovered Yandex model URIs."""
+    """Extract active short model names belonging to the configured folder_id."""
     clean_folder = folder_id.strip()
     folder_prefix = f"{prefix}://{clean_folder}/"
-    generic_prefix = f"{prefix}://"
     normalized: list[str] = []
 
     for mid in raw_model_ids:
-        if not mid.startswith(generic_prefix):
+        if not mid.startswith(folder_prefix):
             continue
-        if mid.startswith(folder_prefix):
-            short = mid.removeprefix(folder_prefix)
-        else:
-            parts = mid.removeprefix(generic_prefix).split("/", 1)
-            short = parts[1] if len(parts) == 2 and parts[0] == clean_folder else mid
-        if prefix == "gpt" and (
-            short.startswith("speech-realtime") or short.endswith("/deprecated")
-        ):
+        short = mid.removeprefix(folder_prefix).strip()
+        if not short:
             continue
-        if short and short not in normalized:
+        if prefix == "gpt" and is_disabled_chat_model(short):
+            continue
+        if short not in normalized:
             normalized.append(short)
+    _LOGGER.debug("Discovered active %s models from /v1/models: %s", prefix, normalized)
     return normalized
+
+
+_TOOL_NAME_ALIASES: dict[str, tuple[str, ...]] = {
+    "HassMediaPlay": ("HassMediaUnpause",),
+    "HassMediaResume": ("HassMediaUnpause",),
+    "HassMediaUnpause": ("HassMediaResume", "HassMediaPlay"),
+    "HassMediaStop": ("HassMediaPause",),
+    "HassMediaNextTrack": ("HassMediaNext",),
+    "HassMediaPreviousTrack": ("HassMediaPrevious",),
+    "GetDateTime": ("HassGetCurrentTime", "HassGetCurrentDate"),
+}
+
+_PREFERRED_TOOL_PREFIXES = (
+    "intent__",
+    "assist__",
+    "homeassistant__",
+    "media_player__",
+    "light__",
+    "climate__",
+)
+
+
+def resolve_declared_tool_name(
+    raw_name: str, declared_names: Iterable[str]
+) -> str | None:
+    """Resolve an LLM-emitted tool name against declared tools (HA 2026.12+ domain__ prefixes)."""
+    cleaned = raw_name.strip()
+    if not cleaned:
+        return None
+    declared = [str(name) for name in declared_names if name]
+    if not declared:
+        return None
+
+    if cleaned in declared:
+        return cleaned
+
+    lower_cleaned = cleaned.lower()
+    for name in declared:
+        if name.lower() == lower_cleaned:
+            return name
+
+    tail = cleaned.rsplit("__", 1)[-1]
+    if "." in tail and "__" not in cleaned:
+        tail = tail.rsplit(".", 1)[-1]
+
+    for cand_tail in (tail, *_TOOL_NAME_ALIASES.get(tail, ())):
+        if cand_tail in declared:
+            return cand_tail
+        matches = [
+            name
+            for name in declared
+            if name == cand_tail or name.endswith(f"__{cand_tail}")
+        ]
+        if not matches:
+            cand_lower = cand_tail.lower()
+            matches = [
+                name
+                for name in declared
+                if name.lower() == cand_lower
+                or name.lower().endswith(f"__{cand_lower}")
+            ]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            for pref in _PREFERRED_TOOL_PREFIXES:
+                for match in matches:
+                    if match.startswith(pref):
+                        return match
+            return matches[0]
+
+    return None
 
 
 def extract_inline_image_tags(text: str) -> tuple[str, list[str]]:

@@ -33,6 +33,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.json import json_dumps
 
 from .const import (
+    CHAT_MODELS,
     CONF_API_KEY,
     CONF_CHAT_MODEL,
     CONF_DISABLE_DATA_LOGGING,
@@ -55,6 +56,7 @@ from .const import (
     DEFAULT_VISION_MODEL,
     DEFAULT_WEB_SEARCH,
     DOMAIN,
+    FALLBACK_VISION_MODEL,
     MODEL_TOKEN_RATES_PER_1K,
     RECOMMENDED_MAX_TOKENS,
     RECOMMENDED_TEMPERATURE,
@@ -68,7 +70,9 @@ from .helpers import (
     build_model_uri,
     build_yandex_headers,
     extract_inline_image_tags,
+    migrate_disabled_chat_model,
     read_and_normalize_image_path,
+    resolve_declared_tool_name,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -581,6 +585,7 @@ class YandexAIBaseLLMEntity(Entity):
         line: str,
         tool_buffer: _ToolCallsBuffer,
         usage_info: dict[str, int],
+        model_name: str = "",
     ) -> tuple[bool, str | None, str | None]:
         """Parse one SSE line; returns (is_done, text_piece, thinking_piece)."""
         if not line or not line.startswith("data:"):
@@ -595,10 +600,28 @@ class YandexAIBaseLLMEntity(Entity):
         if not isinstance(event_data, dict):
             return False, None, None
         if err_obj := event_data.get("error"):
+            _LOGGER.error(
+                "Yandex Chat SSE error (model=%s): %s",
+                model_name or "unknown",
+                err_obj,
+            )
+            if (
+                isinstance(err_obj, dict)
+                and str(err_obj.get("type") or "").lower() == "forbidden"
+            ):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="model_access_forbidden",
+                    translation_placeholders={"model": model_name or "unknown"},
+                )
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="yandex_api_error",
-                translation_placeholders={"details": str(err_obj)[:200]},
+                translation_placeholders={
+                    "details": f"{model_name}: {str(err_obj)[:180]}"
+                    if model_name
+                    else str(err_obj)[:200]
+                },
             )
 
         if isinstance(raw_usage := event_data.get("usage"), dict):
@@ -653,13 +676,30 @@ class YandexAIBaseLLMEntity(Entity):
             json=stream_payload,
             timeout=aiohttp.ClientTimeout(total=90),
         ) as resp:
+            if resp.status == 403:
+                err_text = await resp.text()
+                _LOGGER.error(
+                    "Yandex Chat API 403 Forbidden for model '%s': %s",
+                    model_name,
+                    err_text,
+                )
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="model_access_forbidden",
+                    translation_placeholders={"model": model_name},
+                )
             if resp.status != 200:
                 err_text = await resp.text()
-                _LOGGER.error("Yandex Chat API error %s: %s", resp.status, err_text)
+                _LOGGER.error(
+                    "Yandex Chat API error %s (model=%s): %s",
+                    resp.status,
+                    model_name,
+                    err_text,
+                )
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
                     translation_key="yandex_api_error",
-                    translation_placeholders={"details": f"HTTP {resp.status}: {err_text[:200]}"},
+                    translation_placeholders={"details": f"HTTP {resp.status} ({model_name}): {err_text[:180]}"},
                 )
 
             tool_buffer = _ToolCallsBuffer()
@@ -682,7 +722,7 @@ class YandexAIBaseLLMEntity(Entity):
                         raw_line, byte_buf = byte_buf.split(b"\n", 1)
                         line = raw_line.decode("utf-8", errors="replace").strip()
                         is_done, text_piece, thinking_piece = self._parse_sse_event_line(
-                            line, tool_buffer, usage_info
+                            line, tool_buffer, usage_info, model_name
                         )
                         if is_done:
                             done = True
@@ -702,7 +742,7 @@ class YandexAIBaseLLMEntity(Entity):
                 if not done and byte_buf.strip():
                     tail_line = byte_buf.decode("utf-8", errors="replace").strip()
                     _, text_piece, thinking_piece = self._parse_sse_event_line(
-                        tail_line, tool_buffer, usage_info
+                        tail_line, tool_buffer, usage_info, model_name
                     )
                     if thinking_piece and _SUPPORTS_THINKING_CONTENT:
                         if not started_msg:
@@ -716,20 +756,33 @@ class YandexAIBaseLLMEntity(Entity):
                         collected_parts.append(text_piece)
                         yield {"content": text_piece}
 
+                declared_names = (
+                    [t.name for t in chat_log.llm_api.tools]
+                    if chat_log.llm_api is not None
+                    else []
+                )
                 ha_inputs: list[llm.ToolInput] = []
                 for tc in tool_buffer.build():
                     fn_name = tc["function"]["name"]
                     if fn_name in INTERNAL_SEARCH_TOOLS:
                         internal_search_calls.append(tc)
-                    else:
+                    elif resolved_fn := resolve_declared_tool_name(
+                        fn_name, declared_names
+                    ):
                         ha_inputs.append(
                             llm.ToolInput(
                                 id=tc["id"],
-                                tool_name=fn_name,
+                                tool_name=resolved_fn,
                                 tool_args=self._parse_tool_arguments(
                                     tc["function"]["arguments"]
                                 ),
                             )
+                        )
+                    else:
+                        _LOGGER.debug(
+                            "Ignoring undeclared tool call '%s' from model '%s'",
+                            fn_name,
+                            model_name,
                         )
 
                 if ha_inputs and chat_log.llm_api is not None:
@@ -775,13 +828,30 @@ class YandexAIBaseLLMEntity(Entity):
             json=req_payload,
             timeout=aiohttp.ClientTimeout(total=90),
         ) as resp:
+            if resp.status == 403:
+                err_text = await resp.text()
+                _LOGGER.error(
+                    "Yandex Chat API 403 Forbidden for model '%s': %s",
+                    model_name,
+                    err_text,
+                )
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="model_access_forbidden",
+                    translation_placeholders={"model": model_name},
+                )
             if resp.status != 200:
                 err_text = await resp.text()
-                _LOGGER.error("Yandex Chat API error %s: %s", resp.status, err_text)
+                _LOGGER.error(
+                    "Yandex Chat API error %s (model=%s): %s",
+                    resp.status,
+                    model_name,
+                    err_text,
+                )
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
                     translation_key="yandex_api_error",
-                    translation_placeholders={"details": f"HTTP {resp.status}: {err_text[:200]}"},
+                    translation_placeholders={"details": f"HTTP {resp.status} ({model_name}): {err_text[:180]}"},
                 )
 
             res_data = await resp.json()
@@ -807,6 +877,11 @@ class YandexAIBaseLLMEntity(Entity):
             text_content = str(message.get("content") or "")
             raw_tool_calls = message.get("tool_calls") or []
 
+            declared_names = (
+                [t.name for t in chat_log.llm_api.tools]
+                if chat_log.llm_api is not None
+                else []
+            )
             internal_search_calls: list[dict[str, Any]] = []
             ha_inputs: list[llm.ToolInput] = []
             for idx, tc in enumerate(raw_tool_calls):
@@ -830,13 +905,21 @@ class YandexAIBaseLLMEntity(Entity):
                             },
                         }
                     )
-                else:
+                elif resolved_fn := resolve_declared_tool_name(
+                    fn_name, declared_names
+                ):
                     ha_inputs.append(
                         llm.ToolInput(
                             id=call_id,
-                            tool_name=fn_name,
+                            tool_name=resolved_fn,
                             tool_args=self._parse_tool_arguments(fn.get("arguments")),
                         )
+                    )
+                else:
+                    _LOGGER.debug(
+                        "Ignoring undeclared tool call '%s' from model '%s'",
+                        fn_name,
+                        model_name,
                     )
 
             had_ha_tool_calls = bool(ha_inputs and chat_log.llm_api is not None)
@@ -878,13 +961,19 @@ class YandexAIBaseLLMEntity(Entity):
             and bool(options.get(CONF_STREAMING, DEFAULT_STREAMING))
         )
 
+        canonical_bases = {m.removesuffix("/latest"): m for m in CHAT_MODELS}
         if options.get(CONF_RECOMMENDED):
             model_name = self.default_model
             temperature = float(RECOMMENDED_TEMPERATURE)
             max_tokens = int(RECOMMENDED_MAX_TOKENS)
             reasoning_effort = DEFAULT_REASONING_EFFORT
         else:
-            model_name = str(options.get(CONF_CHAT_MODEL, self.default_model))
+            raw_model = migrate_disabled_chat_model(
+                str(options.get(CONF_CHAT_MODEL, self.default_model))
+            )
+            model_name = canonical_bases.get(
+                raw_model.removesuffix("/latest"), raw_model
+            )
             temperature = float(options.get(CONF_TEMPERATURE, RECOMMENDED_TEMPERATURE))
             max_tokens = int(options.get(CONF_MAX_TOKENS, RECOMMENDED_MAX_TOKENS))
             reasoning_effort = str(
@@ -947,18 +1036,13 @@ class YandexAIBaseLLMEntity(Entity):
                 turn_tools.append(IMAGE_SEARCH_TOOL_SPEC)
 
             effective_model = model_name
+            auto_switched_vision = False
             if has_images and not any(
                 tag in effective_model.lower()
-                for tag in ("qwen3.6", "deepseek-v4.1", "gemma", "vl")
+                for tag in ("qwen4", "qwen3.6", "deepseek-v4.1", "vl")
             ):
                 effective_model = DEFAULT_VISION_MODEL
-            elif "gemma" in effective_model.lower() and turn_tools:
-                _LOGGER.debug(
-                    "Switching from %s to %s because tools are enabled",
-                    effective_model,
-                    DEFAULT_VISION_MODEL,
-                )
-                effective_model = DEFAULT_VISION_MODEL
+                auto_switched_vision = True
 
             payload: dict[str, Any] = {
                 "model": build_model_uri(self.folder_id, effective_model, "gpt"),
@@ -999,9 +1083,26 @@ class YandexAIBaseLLMEntity(Entity):
                     if streaming_enabled
                     else self._async_execute_non_stream_turn
                 )
-                search_calls, had_ha_tools, spoken_text = await turn_fn(
-                    session, headers, payload, chat_log, effective_model
-                )
+                try:
+                    search_calls, had_ha_tools, spoken_text = await turn_fn(
+                        session, headers, payload, chat_log, effective_model
+                    )
+                except HomeAssistantError as vision_err:
+                    if (
+                        auto_switched_vision
+                        and effective_model == DEFAULT_VISION_MODEL
+                        and getattr(vision_err, "translation_key", None)
+                        == "model_access_forbidden"
+                    ):
+                        effective_model = FALLBACK_VISION_MODEL
+                        payload["model"] = build_model_uri(
+                            self.folder_id, effective_model, "gpt"
+                        )
+                        search_calls, had_ha_tools, spoken_text = await turn_fn(
+                            session, headers, payload, chat_log, effective_model
+                        )
+                    else:
+                        raise
                 if search_calls:
                     assistant_search_msg: dict[str, Any] = {
                         "role": "assistant",

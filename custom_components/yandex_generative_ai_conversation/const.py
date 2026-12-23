@@ -43,7 +43,7 @@ DEFAULT_PROMPT = (
     "Отвечай правдиво на вопросы об окружающем мире.\n"
     "Отвечай просто, кратко и по делу обычным текстом на русском языке."
 )
-DEFAULT_CHAT_MODEL = "yandexgpt-5.1/latest"
+DEFAULT_CHAT_MODEL = "aliceai-llm-flash/latest"
 DEFAULT_IMAGE_MODEL = "aliceai-image-art-3.0"
 DEFAULT_STT_MODEL = "general"
 DEFAULT_STT_LANGUAGE = "ru-RU"
@@ -71,53 +71,64 @@ REASONING_EFFORT_OPTIONS = [
     "high",
 ]
 
-DEFAULT_VISION_MODEL = "qwen3.6-35b-a3b/latest"
+DEFAULT_VISION_MODEL = "qwen4-35b-a3b/latest"
+FALLBACK_VISION_MODEL = "qwen3.6-35b-a3b/latest"
+
+DISABLED_CHAT_MODEL_PREFIXES: tuple[str, ...] = (
+    "yandexgpt-lite",
+    "yandexgpt-5-lite",
+    "deepseek-v4-flash",
+    "deepseek-v3",
+    "gpt-oss-",
+    "qwen3-235b",
+    "qwen3.5-",
+    "gemma-3",
+    "llama",
+)
 
 CHAT_MODELS = [
-    "yandexgpt-5.1/latest",
     "aliceai-llm-flash/latest",
     "aliceai-llm/latest",
+    "qwen4-35b-a3b/latest",
     "deepseek-v4.1-flash/latest",
+    "glm-5.4/latest",
+    "yandexgpt-5.1/latest",
     "qwen3.6-35b-a3b/latest",
     "yandexgpt-5-pro/latest",
-    "yandexgpt/latest",
-    "yandexgpt/rc",
-    "yandexgpt-lite/latest",
-    "gemma-3-27b-it/latest",
-    "qwen3-235b-a22b-fp8/latest",
 ]
 
 CHAT_MODEL_LABELS: dict[str, str] = {
-    "yandexgpt-5.1/latest": "YandexGPT Pro 5.1 (0.80 / 0.80 RUB / 1K — 32k)",
     "yandexgpt-5.1": "YandexGPT Pro 5.1 (0.80 / 0.80 RUB / 1K — 32k)",
-    "aliceai-llm-flash/latest": "Alice AI LLM Flash (0.10 / 0.20 RUB / 1K — 64k, fast)",
+    "yandexgpt-5.1/latest": "YandexGPT Pro 5.1 (0.80 / 0.80 RUB / 1K — 32k)",
     "aliceai-llm-flash": "Alice AI LLM Flash (0.10 / 0.20 RUB / 1K — 64k, fast)",
-    "aliceai-llm/latest": "Alice AI LLM (0.50 / 1.20 RUB / 1K — 128k)",
+    "aliceai-llm-flash/latest": "Alice AI LLM Flash (0.10 / 0.20 RUB / 1K — 64k, fast)",
     "aliceai-llm": "Alice AI LLM (0.50 / 1.20 RUB / 1K — 128k)",
-    "deepseek-v4.1-flash/latest": "DeepSeek V4.1 Flash (0.30 / 0.50 RUB / 1K — 1M context)",
-    "deepseek-v4.1-flash": "DeepSeek V4.1 Flash (0.30 / 0.50 RUB / 1K — 1M context)",
-    "deepseek-v4-flash/latest": "DeepSeek V4 Flash [legacy] (0.30 / 0.50 RUB / 1K)",
-    "qwen3.6-35b-a3b/latest": "Qwen3.6 35B Vision (0.20 / 0.30 RUB / 1K — 256k, Vision)",
-    "qwen3.6-35b-a3b": "Qwen3.6 35B Vision (0.20 / 0.30 RUB / 1K — 256k, Vision)",
-    "yandexgpt-5-pro/latest": "YandexGPT Pro 5 (1.20 / 1.20 RUB / 1K — 32k)",
+    "aliceai-llm/latest": "Alice AI LLM (0.50 / 1.20 RUB / 1K — 128k)",
+    "qwen4-35b-a3b": "Qwen4 35B A3B [📷 Vision] (0.10 / 0.30 RUB / 1K — 1M)",
+    "qwen4-35b-a3b/latest": "Qwen4 35B A3B [📷 Vision] (0.10 / 0.30 RUB / 1K — 1M)",
+    "deepseek-v4.1-flash": "DeepSeek V4.1 Flash [📷 Vision] (0.30 / 0.50 RUB / 1K — 1M)",
+    "deepseek-v4.1-flash/latest": "DeepSeek V4.1 Flash [📷 Vision] (0.30 / 0.50 RUB / 1K — 1M)",
+    "glm-5.4": "GLM 5.4 (0.60 / 1.20 RUB / 1K — 256k)",
+    "glm-5.4/latest": "GLM 5.4 (0.60 / 1.20 RUB / 1K — 256k)",
+    "qwen3.6-35b-a3b": "Qwen3.6 35B [📷 Vision, until 29.01.2027] (0.20 / 0.30 RUB / 1K — 256k)",
+    "qwen3.6-35b-a3b/latest": "Qwen3.6 35B [📷 Vision, until 29.01.2027] (0.20 / 0.30 RUB / 1K — 256k)",
     "yandexgpt-5-pro": "YandexGPT Pro 5 (1.20 / 1.20 RUB / 1K — 32k)",
-    "yandexgpt/latest": "YandexGPT Pro [legacy alias] (1.20 RUB / 1K)",
+    "yandexgpt-5-pro/latest": "YandexGPT Pro 5 (1.20 / 1.20 RUB / 1K — 32k)",
     "yandexgpt/rc": "YandexGPT Pro RC [alias -> 5.1] (0.80 RUB / 1K)",
-    "yandexgpt-lite/latest": "YandexGPT Lite [legacy] (0.20 RUB / 1K)",
-    "gemma-3-27b-it/latest": "Gemma 3 27B Vision [legacy] (0.40 RUB / 1K)",
-    "qwen3-235b-a22b-fp8/latest": "Qwen3 235B [legacy] (0.50 RUB / 1K)",
+    "yandexgpt/latest": "YandexGPT Pro [alias -> 5] (1.20 RUB / 1K)",
 }
 
 # Exact synchronous rates (input_rub_per_1k, output_rub_per_1k) incl. VAT
 MODEL_TOKEN_RATES_PER_1K: list[tuple[str, float, float]] = [
     ("aliceai-llm-flash", 0.10, 0.20),
+    ("qwen4-35b", 0.10, 0.30),
+    ("qwen4", 0.10, 0.30),
     ("qwen3.6", 0.20, 0.30),
     ("deepseek-v4.1", 0.30, 0.50),
     ("deepseek", 0.30, 0.50),
-    ("lite", 0.20, 0.20),
-    ("gemma", 0.40, 0.40),
-    ("qwen3-235b", 0.50, 0.50),
     ("aliceai-llm", 0.50, 1.20),
+    ("glm-5.4", 0.60, 1.20),
+    ("glm", 0.60, 1.20),
     ("yandexgpt-5.1", 0.80, 0.80),
     ("yandexgpt/rc", 0.80, 0.80),
     ("yandexgpt", 1.20, 1.20),
@@ -352,7 +363,7 @@ RECOMMENDED_TTS_OPTIONS: dict[str, Any] = {
 
 RECOMMENDED_AI_TASK_OPTIONS: dict[str, Any] = {
     CONF_RECOMMENDED: True,
-    CONF_CHAT_MODEL: DEFAULT_CHAT_MODEL,
+    CONF_CHAT_MODEL: DEFAULT_VISION_MODEL,
     CONF_TEMPERATURE: RECOMMENDED_TEMPERATURE,
     CONF_MAX_TOKENS: RECOMMENDED_MAX_TOKENS,
     CONF_WEB_SEARCH: DEFAULT_WEB_SEARCH,
@@ -367,11 +378,21 @@ RECOMMENDED_AI_TASK_IMAGE_OPTIONS: dict[str, Any] = {
 
 RECOMMENDED_AI_TASK_EVALUATE_OPTIONS: dict[str, Any] = {
     CONF_RECOMMENDED: True,
-    CONF_CHAT_MODEL: DEFAULT_CHAT_MODEL,
+    CONF_CHAT_MODEL: DEFAULT_VISION_MODEL,
     CONF_TEMPERATURE: RECOMMENDED_EVALUATE_TEMPERATURE,
     CONF_MAX_TOKENS: RECOMMENDED_EVALUATE_MAX_TOKENS,
     CONF_REASONING_EFFORT: DEFAULT_REASONING_EFFORT,
 }
+
+
+def get_recommended_model(subentry_type: str) -> str:
+    """Return the role-specific recommended model for a given subentry type."""
+    if subentry_type == "ai_task_image":
+        return DEFAULT_IMAGE_MODEL
+    if subentry_type in ("ai_task_data", SUBENTRY_TYPE_AI_TASK_EVALUATE):
+        return DEFAULT_VISION_MODEL
+    return DEFAULT_CHAT_MODEL
+
 
 PLATFORMS = [
     Platform.CONVERSATION,

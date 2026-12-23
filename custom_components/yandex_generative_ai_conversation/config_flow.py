@@ -1,9 +1,21 @@
 """Config flow for Yandex AI Studio integration."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import Any, override
 
 import voluptuous as vol
+
+try:
+    import probatio
+    from homeassistant import data_entry_flow as _data_entry_flow
+
+    _HAS_FIELD_VISIBILITY = hasattr(_data_entry_flow, "Optional")
+except ImportError:
+    probatio = None  # type: ignore[assignment]
+    _data_entry_flow = None  # type: ignore[assignment]
+    _HAS_FIELD_VISIBILITY = False
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -91,13 +103,59 @@ from .const import (
     SUBENTRY_TYPE_AI_TASK_EVALUATE,
     TTS_EMOTION_OPTIONS,
     TTS_VOICE_OPTIONS,
+    get_recommended_model,
 )
 from .helpers import (
     YandexAuthError,
     YandexConnectionError,
     async_validate_credentials_and_fetch_models,
+    is_disabled_chat_model,
+    migrate_disabled_chat_model,
     normalize_discovered_models,
 )
+
+_NOT_RECOMMENDED_CONDITION: dict[str, Any] = {
+    "field": CONF_RECOMMENDED,
+    "value": False,
+}
+
+
+def _schema_req(key: str, *, default: Any = vol.UNDEFINED) -> Any:
+    """Build a Required marker compatible with probatio (HA 2026.11+) or voluptuous."""
+    if _HAS_FIELD_VISIBILITY and probatio is not None:
+        if default is vol.UNDEFINED:
+            return probatio.Required(key)
+        return probatio.Required(key, default=default)
+    if default is vol.UNDEFINED:
+        return vol.Required(key)
+    return vol.Required(key, default=default)
+
+
+def _schema_opt(
+    key: str,
+    *,
+    default: Any = vol.UNDEFINED,
+    description: dict[str, Any] | None = None,
+    visible_when_not_recommended: bool = False,
+) -> Any:
+    """Build an Optional marker with client-side visibility on HA 2026.11+."""
+    kwargs: dict[str, Any] = {}
+    if default is not vol.UNDEFINED:
+        kwargs["default"] = default
+    if description is not None:
+        kwargs["description"] = description
+    if _HAS_FIELD_VISIBILITY and _data_entry_flow is not None:
+        if visible_when_not_recommended:
+            kwargs["visible"] = dict(_NOT_RECOMMENDED_CONDITION)
+        return _data_entry_flow.Optional(key, **kwargs)
+    return vol.Optional(key, **kwargs)
+
+
+def _wrap_subentry_schema(schema: dict[Any, Any]) -> Any:
+    """Wrap subentry schema in probatio.Schema (HA 2026.11+) or vol.Schema."""
+    if _HAS_FIELD_VISIBILITY and probatio is not None:
+        return probatio.Schema(schema)
+    return vol.Schema(schema)
 
 
 class YandexAIConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -237,7 +295,7 @@ class YandexAIConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             entry_data, errors = await self._async_validate_form_input(user_input)
             if entry_data is not None:
-                return self.async_update_reload_and_abort(
+                return self.async_update_and_abort(
                     reconfigure_entry,
                     data_updates=entry_data,
                 )
@@ -344,7 +402,8 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
             )
         else:
             if (
-                CONF_RECOMMENDED in user_input
+                not _HAS_FIELD_VISIBILITY
+                and CONF_RECOMMENDED in user_input
                 and bool(user_input[CONF_RECOMMENDED]) != self.last_rendered_recommended
             ):
                 self.last_rendered_recommended = bool(user_input[CONF_RECOMMENDED])
@@ -368,7 +427,7 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
                 )
                 return self.async_show_form(
                     step_id="set_options",
-                    data_schema=vol.Schema(schema),
+                    data_schema=_wrap_subentry_schema(schema),
                 )
 
             if self._subentry_type == "conversation":
@@ -379,15 +438,16 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
                 user_input.pop(CONF_LLM_HASS_API, None)
 
             if user_input.get(CONF_RECOMMENDED):
+                rec_model = get_recommended_model(self._subentry_type)
                 if self._subentry_type in ("conversation", "ai_task_data"):
-                    user_input[CONF_CHAT_MODEL] = DEFAULT_CHAT_MODEL
+                    user_input[CONF_CHAT_MODEL] = rec_model
                     user_input[CONF_TEMPERATURE] = RECOMMENDED_TEMPERATURE
                     user_input[CONF_MAX_TOKENS] = RECOMMENDED_MAX_TOKENS
                     user_input[CONF_REASONING_EFFORT] = DEFAULT_REASONING_EFFORT
                 elif self._subentry_type == "ai_task_image":
                     user_input[CONF_IMAGE_MODEL] = DEFAULT_IMAGE_MODEL
                 elif self._subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
-                    user_input[CONF_CHAT_MODEL] = DEFAULT_CHAT_MODEL
+                    user_input[CONF_CHAT_MODEL] = rec_model
                     user_input[CONF_TEMPERATURE] = RECOMMENDED_EVALUATE_TEMPERATURE
                     user_input[CONF_MAX_TOKENS] = RECOMMENDED_EVALUATE_MAX_TOKENS
                     user_input[CONF_REASONING_EFFORT] = DEFAULT_REASONING_EFFORT
@@ -410,7 +470,7 @@ class YandexAISubentryFlowHandler(ConfigSubentryFlow):
         )
         return self.async_show_form(
             step_id="set_options",
-            data_schema=vol.Schema(schema),
+            data_schema=_wrap_subentry_schema(schema),
         )
 
     async_step_reconfigure = async_step_set_options
@@ -439,24 +499,36 @@ def _yandex_config_option_schema(
         else:
             default_name = DEFAULT_CONVERSATION_NAME
         schema: dict[Any, Any] = {
-            vol.Required(CONF_NAME, default=default_name): str,
+            _schema_req(CONF_NAME, default=default_name): str,
         }
     else:
         schema = {}
 
     merged_chat_models = list(CHAT_MODELS)
     merged_image_models = list(IMAGE_MODELS)
-    seen_chat_bases = {m.removesuffix("/latest") for m in merged_chat_models}
-    current_model = str(options.get(CONF_CHAT_MODEL, "")).strip()
-    if current_model and current_model not in merged_chat_models:
-        merged_chat_models.insert(0, current_model)
-        seen_chat_bases.add(current_model.removesuffix("/latest"))
+    canonical_bases = {m.removesuffix("/latest"): m for m in merged_chat_models}
+    seen_chat_bases = set(canonical_bases.keys())
+
+    raw_current = str(options.get(CONF_CHAT_MODEL, "")).strip()
+    current_model = migrate_disabled_chat_model(raw_current) if raw_current else ""
+    if current_model:
+        cur_base = current_model.removesuffix("/latest")
+        if cur_base in canonical_bases:
+            current_model = canonical_bases[cur_base]
+        elif (
+            current_model not in merged_chat_models
+            and not is_disabled_chat_model(current_model)
+        ):
+            merged_chat_models.insert(0, current_model)
+            seen_chat_bases.add(cur_base)
 
     for dm in discovered_models or []:
         if subentry_type == "ai_task_image":
             if dm not in merged_image_models:
                 merged_image_models.append(dm)
         else:
+            if is_disabled_chat_model(dm) or dm in ("yandexgpt/latest", "yandexgpt/rc"):
+                continue
             dm_base = dm.removesuffix("/latest")
             if dm not in merged_chat_models and dm_base not in seen_chat_bases:
                 merged_chat_models.append(dm)
@@ -470,6 +542,45 @@ def _yandex_config_option_schema(
         SelectOptionDict(label=IMAGE_MODEL_LABELS.get(m, m), value=m)
         for m in merged_image_models
     ]
+
+    is_recommended = bool(options.get(CONF_RECOMMENDED, True))
+    show_model_fields = _HAS_FIELD_VISIBILITY or not is_recommended
+    rec_chat_model = get_recommended_model(subentry_type)
+    selected_chat_model = (
+        rec_chat_model
+        if is_recommended
+        else (current_model or rec_chat_model)
+    )
+    selected_image_model = (
+        DEFAULT_IMAGE_MODEL
+        if is_recommended
+        else str(options.get(CONF_IMAGE_MODEL) or DEFAULT_IMAGE_MODEL)
+    )
+    selected_reasoning = (
+        DEFAULT_REASONING_EFFORT
+        if is_recommended
+        else str(options.get(CONF_REASONING_EFFORT) or DEFAULT_REASONING_EFFORT)
+    )
+    selected_conv_temp = (
+        RECOMMENDED_TEMPERATURE
+        if is_recommended
+        else options.get(CONF_TEMPERATURE, RECOMMENDED_TEMPERATURE)
+    )
+    selected_conv_max_tokens = (
+        RECOMMENDED_MAX_TOKENS
+        if is_recommended
+        else options.get(CONF_MAX_TOKENS, RECOMMENDED_MAX_TOKENS)
+    )
+    selected_eval_temp = (
+        RECOMMENDED_EVALUATE_TEMPERATURE
+        if is_recommended
+        else options.get(CONF_TEMPERATURE, RECOMMENDED_EVALUATE_TEMPERATURE)
+    )
+    selected_eval_max_tokens = (
+        RECOMMENDED_EVALUATE_MAX_TOKENS
+        if is_recommended
+        else options.get(CONF_MAX_TOKENS, RECOMMENDED_EVALUATE_MAX_TOKENS)
+    )
 
     if subentry_type == "conversation":
         hass_apis = [
@@ -486,14 +597,14 @@ def _yandex_config_option_schema(
 
         schema.update(
             {
-                vol.Optional(
+                _schema_opt(
                     CONF_PROMPT,
                     description={
                         "suggested_value": options.get(CONF_PROMPT, DEFAULT_PROMPT)
                     },
                     default=options.get(CONF_PROMPT, DEFAULT_PROMPT),
                 ): TemplateSelector(),
-                vol.Optional(
+                _schema_opt(
                     CONF_LLM_HASS_API,
                     description={"suggested_value": suggested_apis},
                 ): SelectSelector(
@@ -503,30 +614,32 @@ def _yandex_config_option_schema(
                         mode=SelectSelectorMode.LIST,
                     )
                 ),
-                vol.Optional(
+                _schema_opt(
                     CONF_WEB_SEARCH,
-                    default=options.get(CONF_WEB_SEARCH, DEFAULT_WEB_SEARCH),
+                    default=bool(options.get(CONF_WEB_SEARCH, DEFAULT_WEB_SEARCH)),
                 ): BooleanSelector(),
-                vol.Optional(
+                _schema_opt(
                     CONF_IMAGE_SEARCH,
-                    default=options.get(CONF_IMAGE_SEARCH, DEFAULT_IMAGE_SEARCH),
+                    default=bool(options.get(CONF_IMAGE_SEARCH, DEFAULT_IMAGE_SEARCH)),
                 ): BooleanSelector(),
-                vol.Optional(
+                _schema_opt(
                     CONF_STREAMING,
-                    default=options.get(CONF_STREAMING, DEFAULT_STREAMING),
+                    default=bool(options.get(CONF_STREAMING, DEFAULT_STREAMING)),
                 ): BooleanSelector(),
-                vol.Optional(
+                _schema_opt(
                     CONF_RECOMMENDED,
-                    default=options.get(CONF_RECOMMENDED, True),
-                ): BooleanSelector(),
+                    default=is_recommended,
+                ): bool,
             }
         )
-        if not options.get(CONF_RECOMMENDED, True):
+        if show_model_fields:
             schema.update(
                 {
-                    vol.Optional(
+                    _schema_opt(
                         CONF_CHAT_MODEL,
-                        default=options.get(CONF_CHAT_MODEL, DEFAULT_CHAT_MODEL),
+                        description={"suggested_value": selected_chat_model},
+                        default=selected_chat_model,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=chat_model_choices,
@@ -534,11 +647,11 @@ def _yandex_config_option_schema(
                             custom_value=True,
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_REASONING_EFFORT,
-                        default=options.get(
-                            CONF_REASONING_EFFORT, DEFAULT_REASONING_EFFORT
-                        ),
+                        description={"suggested_value": selected_reasoning},
+                        default=selected_reasoning,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=REASONING_EFFORT_OPTIONS,
@@ -546,17 +659,21 @@ def _yandex_config_option_schema(
                             translation_key=CONF_REASONING_EFFORT,
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_TEMPERATURE,
-                        default=options.get(CONF_TEMPERATURE, RECOMMENDED_TEMPERATURE),
+                        description={"suggested_value": selected_conv_temp},
+                        default=selected_conv_temp,
+                        visible_when_not_recommended=True,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=0.0, max=1.0, step=0.05, mode=NumberSelectorMode.SLIDER
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_MAX_TOKENS,
-                        default=options.get(CONF_MAX_TOKENS, RECOMMENDED_MAX_TOKENS),
+                        description={"suggested_value": selected_conv_max_tokens},
+                        default=selected_conv_max_tokens,
+                        visible_when_not_recommended=True,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=100, max=8000, step=100, mode=NumberSelectorMode.BOX
@@ -572,7 +689,7 @@ def _yandex_config_option_schema(
         ]
         schema.update(
             {
-                vol.Optional(
+                _schema_opt(
                     CONF_STT_MODEL,
                     default=options.get(CONF_STT_MODEL, DEFAULT_STT_MODEL),
                 ): SelectSelector(
@@ -582,7 +699,7 @@ def _yandex_config_option_schema(
                         custom_value=True,
                     )
                 ),
-                vol.Optional(
+                _schema_opt(
                     CONF_STT_LANGUAGE,
                     default=options.get(CONF_STT_LANGUAGE, DEFAULT_STT_LANGUAGE),
                 ): SelectSelector(
@@ -596,7 +713,7 @@ def _yandex_config_option_schema(
     elif subentry_type == "tts":
         schema.update(
             {
-                vol.Optional(
+                _schema_opt(
                     CONF_TTS_VOICE,
                     default=options.get(CONF_TTS_VOICE, DEFAULT_TTS_VOICE),
                 ): SelectSelector(
@@ -606,7 +723,7 @@ def _yandex_config_option_schema(
                         translation_key=CONF_TTS_VOICE,
                     )
                 ),
-                vol.Optional(
+                _schema_opt(
                     CONF_TTS_EMOTION,
                     default=options.get(CONF_TTS_EMOTION, DEFAULT_TTS_EMOTION),
                 ): SelectSelector(
@@ -616,7 +733,7 @@ def _yandex_config_option_schema(
                         translation_key=CONF_TTS_EMOTION,
                     )
                 ),
-                vol.Optional(
+                _schema_opt(
                     CONF_TTS_SPEED,
                     default=options.get(CONF_TTS_SPEED, DEFAULT_TTS_SPEED),
                 ): NumberSelector(
@@ -624,7 +741,7 @@ def _yandex_config_option_schema(
                         min=0.1, max=3.0, step=0.1, mode=NumberSelectorMode.SLIDER
                     )
                 ),
-                vol.Optional(
+                _schema_opt(
                     CONF_TTS_PITCH_SHIFT,
                     default=options.get(CONF_TTS_PITCH_SHIFT, DEFAULT_TTS_PITCH_SHIFT),
                 ): NumberSelector(
@@ -641,26 +758,28 @@ def _yandex_config_option_schema(
     elif subentry_type == "ai_task_data":
         schema.update(
             {
-                vol.Optional(
+                _schema_opt(
                     CONF_WEB_SEARCH,
-                    default=options.get(CONF_WEB_SEARCH, DEFAULT_WEB_SEARCH),
+                    default=bool(options.get(CONF_WEB_SEARCH, DEFAULT_WEB_SEARCH)),
                 ): BooleanSelector(),
-                vol.Optional(
+                _schema_opt(
                     CONF_IMAGE_SEARCH,
-                    default=options.get(CONF_IMAGE_SEARCH, DEFAULT_IMAGE_SEARCH),
+                    default=bool(options.get(CONF_IMAGE_SEARCH, DEFAULT_IMAGE_SEARCH)),
                 ): BooleanSelector(),
-                vol.Optional(
+                _schema_opt(
                     CONF_RECOMMENDED,
-                    default=options.get(CONF_RECOMMENDED, True),
-                ): BooleanSelector(),
+                    default=is_recommended,
+                ): bool,
             }
         )
-        if not options.get(CONF_RECOMMENDED, True):
+        if show_model_fields:
             schema.update(
                 {
-                    vol.Optional(
+                    _schema_opt(
                         CONF_CHAT_MODEL,
-                        default=options.get(CONF_CHAT_MODEL, DEFAULT_CHAT_MODEL),
+                        description={"suggested_value": selected_chat_model},
+                        default=selected_chat_model,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=chat_model_choices,
@@ -668,11 +787,11 @@ def _yandex_config_option_schema(
                             custom_value=True,
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_REASONING_EFFORT,
-                        default=options.get(
-                            CONF_REASONING_EFFORT, DEFAULT_REASONING_EFFORT
-                        ),
+                        description={"suggested_value": selected_reasoning},
+                        default=selected_reasoning,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=REASONING_EFFORT_OPTIONS,
@@ -680,17 +799,21 @@ def _yandex_config_option_schema(
                             translation_key=CONF_REASONING_EFFORT,
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_TEMPERATURE,
-                        default=options.get(CONF_TEMPERATURE, RECOMMENDED_TEMPERATURE),
+                        description={"suggested_value": selected_conv_temp},
+                        default=selected_conv_temp,
+                        visible_when_not_recommended=True,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=0.0, max=1.0, step=0.05, mode=NumberSelectorMode.SLIDER
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_MAX_TOKENS,
-                        default=options.get(CONF_MAX_TOKENS, RECOMMENDED_MAX_TOKENS),
+                        description={"suggested_value": selected_conv_max_tokens},
+                        default=selected_conv_max_tokens,
+                        visible_when_not_recommended=True,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=100, max=8000, step=100, mode=NumberSelectorMode.BOX
@@ -701,18 +824,20 @@ def _yandex_config_option_schema(
     elif subentry_type == "ai_task_image":
         schema.update(
             {
-                vol.Optional(
+                _schema_opt(
                     CONF_RECOMMENDED,
-                    default=options.get(CONF_RECOMMENDED, True),
-                ): BooleanSelector(),
+                    default=is_recommended,
+                ): bool,
             }
         )
-        if not options.get(CONF_RECOMMENDED, True):
+        if show_model_fields:
             schema.update(
                 {
-                    vol.Optional(
+                    _schema_opt(
                         CONF_IMAGE_MODEL,
-                        default=options.get(CONF_IMAGE_MODEL, DEFAULT_IMAGE_MODEL),
+                        description={"suggested_value": selected_image_model},
+                        default=selected_image_model,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=image_model_choices,
@@ -725,18 +850,20 @@ def _yandex_config_option_schema(
     elif subentry_type == SUBENTRY_TYPE_AI_TASK_EVALUATE:
         schema.update(
             {
-                vol.Optional(
+                _schema_opt(
                     CONF_RECOMMENDED,
-                    default=options.get(CONF_RECOMMENDED, True),
-                ): BooleanSelector(),
+                    default=is_recommended,
+                ): bool,
             }
         )
-        if not options.get(CONF_RECOMMENDED, True):
+        if show_model_fields:
             schema.update(
                 {
-                    vol.Optional(
+                    _schema_opt(
                         CONF_CHAT_MODEL,
-                        default=options.get(CONF_CHAT_MODEL, DEFAULT_CHAT_MODEL),
+                        description={"suggested_value": selected_chat_model},
+                        default=selected_chat_model,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=chat_model_choices,
@@ -744,11 +871,11 @@ def _yandex_config_option_schema(
                             custom_value=True,
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_REASONING_EFFORT,
-                        default=options.get(
-                            CONF_REASONING_EFFORT, DEFAULT_REASONING_EFFORT
-                        ),
+                        description={"suggested_value": selected_reasoning},
+                        default=selected_reasoning,
+                        visible_when_not_recommended=True,
                     ): SelectSelector(
                         SelectSelectorConfig(
                             options=REASONING_EFFORT_OPTIONS,
@@ -756,21 +883,21 @@ def _yandex_config_option_schema(
                             translation_key=CONF_REASONING_EFFORT,
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_TEMPERATURE,
-                        default=options.get(
-                            CONF_TEMPERATURE, RECOMMENDED_EVALUATE_TEMPERATURE
-                        ),
+                        description={"suggested_value": selected_eval_temp},
+                        default=selected_eval_temp,
+                        visible_when_not_recommended=True,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=0.0, max=1.0, step=0.05, mode=NumberSelectorMode.SLIDER
                         )
                     ),
-                    vol.Optional(
+                    _schema_opt(
                         CONF_MAX_TOKENS,
-                        default=options.get(
-                            CONF_MAX_TOKENS, RECOMMENDED_EVALUATE_MAX_TOKENS
-                        ),
+                        description={"suggested_value": selected_eval_max_tokens},
+                        default=selected_eval_max_tokens,
+                        visible_when_not_recommended=True,
                     ): NumberSelector(
                         NumberSelectorConfig(
                             min=100, max=8000, step=100, mode=NumberSelectorMode.BOX

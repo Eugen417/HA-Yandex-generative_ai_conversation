@@ -19,14 +19,14 @@
   <a href="README.md">🇷🇺 Русский</a> | <b>🇬🇧 English</b>
 </p>
 
-A full-featured **Yandex AI Studio (YandexGPT 5.1, Qwen3.6 Vision, Alice AI ART, and Yandex SpeechKit)** custom integration for **Home Assistant**, built on the modern `ConfigSubentry` and `ChatLog` service architecture (aligned with official **Google Gemini** and **Ollama** integrations, as well as [**Sber GigaChat AI**](https://github.com/Eugen417/HA-GigaChat-generative_ai_conversation)). Compatible with **Home Assistant 2025.8+ and 2026.x**.
+A full-featured **Yandex AI Studio (Alice AI LLM, Qwen4 35B Vision, YandexGPT 5.1, Alice AI ART, and Yandex SpeechKit)** custom integration for **Home Assistant**, built on the modern `ConfigSubentry` and `ChatLog` service architecture (aligned with official **Google Gemini** and **Ollama** integrations, as well as [**Sber GigaChat AI**](https://github.com/Eugen417/HA-GigaChat-generative_ai_conversation)). Compatible with **Home Assistant 2025.8+ and 2026.x**.
 
 The integration combines **6 independent AI sub-services** under a single integration entry for **Assist** voice pipelines and smart home automations:
 
-1. 💬 **Conversation Agent (`Yandex AI Conversation`)** powered by **YandexGPT Pro 5.1 / Alice AI LLM (Flash) / DeepSeek V4.1 Flash (1M) / Qwen3.6 35B** with full smart home control (Native Tool Calling), SSE streaming, and optional Yandex Web Search.
+1. 💬 **Conversation Agent (`Yandex AI Conversation`)** powered by **Alice AI LLM (Flash) / Qwen4 35B A3B (1M) / DeepSeek V4.1 Flash (1M) / GLM 5.4 / YandexGPT Pro 5.1** with full smart home control (Native Tool Calling), SSE streaming, and optional Yandex Web Search.
 2. 🎙 **Speech-to-Text (`Yandex AI STT`)** powered by **Yandex SpeechKit**.
 3. 🔊 **Text-to-Speech (`Yandex AI TTS`)** powered by **Yandex SpeechKit** (v1, v3, and 4th-gen **LiveTTS**) with end-to-end sentence streaming.
-4. 🧠 **AI Task — Text, Structured Data & Vision (`Yandex AI Task`)** — text generation, structured JSON output, and multimodal camera/image analysis (**Qwen3.6 35B Vision** — a built-in replacement for `llmvision.image_analyzer`).
+4. 🧠 **AI Task — Text, Structured Data & Vision (`Yandex AI Task`)** — text generation, structured JSON output, and multimodal camera/image analysis (**Qwen4 35B A3B `[📷 Vision]`** — a built-in replacement for `llmvision.image_analyzer`).
 5. 🎨 **AI Task — Image Generation (`Yandex AI Task image`)** — image creation powered by **Alice AI ART (`aliceai-image-art-3.0`)**.
 6. ⚖️ **AI Task Evaluation (`Yandex AI Task evaluate`)** — `ai_task.evaluate` action and system **Decisions** preference (`noul`, `choice`, and `score` questions across text, JSON, and camera snapshots).
 
@@ -43,7 +43,7 @@ The integration combines **6 independent AI sub-services** under a single integr
 * 🎭 **TTS Voice & Emotion Selection Directly in Assist (SpeechKit v1, v3 & 4th-gen LiveTTS):** Supports classic voices (*Alena, Filipp, Ermil, Jane, Madirus, Omazh, Zahar*), 3rd-generation voices (*Dasha, Julia, Lera, Masha, Marina, Alexander, Kirill, Anton, Zamira, Zhanar, Saule, Yulduz, Madi*), and 4th-generation neural **LiveTTS** voices (*Irina, Sofia, Vera, Denis, Vasily, Sergey*) with conversational roles and sentence-by-sentence streaming.
 * 🔍 **Independent Yandex Web Search + "Smart Camera" (Reverse Image Search CBIR) & Chat Vision:** Separate toggles for live text Web Search (`GenSearch API v2`) and Reverse Image Search (`Yandex Images CBIR`), plus inline photo attachments in messenger chats via `[image: <URL_or_path>]`.
 * 🖼 **Dedicated AI Task Entities + Camera Vision & Evaluation:**
-  * **`Yandex AI Task`** — text/JSON generation (`ai_task.generate_data`) and **camera/image analysis (`SUPPORT_ATTACHMENTS`)** powered by **`qwen3.6-35b-a3b/latest`** (`256k` context).
+  * **`Yandex AI Task`** — text/JSON generation (`ai_task.generate_data`) and **camera/image analysis (`SUPPORT_ATTACHMENTS`)** powered by **`qwen4-35b-a3b/latest`** (`1M` context).
   * **`Yandex AI Task image`** — image generation (`ai_task.generate_image`) powered by **Alice AI ART (`aliceai-image-art-3.0`)**.
   * **`Yandex AI Task evaluate`** — typed evaluation (`ai_task.evaluate`: `noul`, `choice`, and `score` questions with `state` and camera `attachments`).
 * 📊 **Token & Estimated Cost Tracking (`sensor.py`, Beta):** Automatically creates persistent diagnostic sensors (`RestoreSensor`) for tokens, TTS characters, STT requests, generated images, and approximate cost in `RUB`.
@@ -100,19 +100,22 @@ Click the gear icon ⚙️ next to **Yandex AI Conversation**:
 - **Instructions (System Prompt):** Customize the assistant's persona and behavior.
 - **AI tools (`llm_hass_api`):** Select **`Device control` (`Assist`)** (and optionally non-admin MCP servers such as `HA-MCP Server`) to let the model read entity states and control devices.
   - ⚠️ **Important note on `Home Assistant` permissions & voice satellites:** the built-in **`Home Assistant`** option in `AI tools` grants full admin access and is strictly restricted by Home Assistant Core (identical to *Google Gemini* and *Ollama*) to **logged-in administrators in the browser or Companion App**. Physical voice satellites (*`ESP32-S3-Box-3`, `Home Assistant Voice PE`, `M5Stack Atom Echo`, `Wyoming`*) do not carry an admin `user_id`, so enabling **`Home Assistant`** on a satellite's agent will cause HA Core to reject voice requests with `Error getting LLM API ...: Unauthorized`. Keep **`Home Assistant` unchecked** on voice satellite agents (use `Device control` instead), and create a separate `+ Add conversation agent` if you also want an admin-level browser agent.
+  - ⚠️ **`100`-tool limit on `YandexGPT Pro 5.1` & `YandexGPT Pro 5`:** `YandexGPT` family models accept at most `100` tool definitions per request, so avoid selecting multiple large toolsets in `AI tools` at once (e.g., `Device control` + `HA-MCP Server`). When combining multiple toolsets and MCP servers (`> 100` tools), use the recommended default `Alice AI LLM Flash`, or `Alice AI LLM`, `Qwen4 35B A3B`, `DeepSeek V4.1 Flash`, or `GLM 5.4`.
   - Clear all selections if creating a dedicated messenger chatbot (VK / Telegram) without device control.
 - **Web Search — Text (`web_search`, default Off):** Optional **Yandex Search** tool (`GenSearch API v2`). Keep **Off** on smart-home voice control agents and turn **On** on messenger agents (VK / Telegram).
-- **Reverse Image Search — Smart Camera (`image_search`, default Off):** Independent toggle for **Yandex Images CBIR** (`yandex_image_search`). When **Off**, attached photos are inspected locally by **`Qwen3.6 35B Vision`** only (reading meters, receipts, documents) without sending photos to Yandex Images search.
+- **Reverse Image Search — Smart Camera (`image_search`, default Off):** Independent toggle for **Yandex Images CBIR** (`yandex_image_search`). When **Off**, attached photos are inspected locally by **`Qwen4 35B A3B`** only (reading meters, receipts, documents) without sending photos to Yandex Images search.
 - **Stream responses (`streaming`, default On):** Streams SSE text chunks in real time so Assist starts speaking immediately without waiting for the full completion.
-- **Recommended model settings (`recommended`):** Enabled by default (`yandexgpt-5.1`, `temperature: 0.3`, `max_tokens: 2000`). Uncheck to manually configure (dynamically enriched from `/v1/models`):
+- **Recommended model settings (`recommended`):** Checked by default with role-optimized defaults (`aliceai-llm-flash/latest` for `Conversation` dialogue & voice speakers; `qwen4-35b-a3b/latest` for `AI Task` and `AI Task evaluate`). Uncheck the checkbox to instantly expand advanced settings in the same dialog (`HA 2026.11+`, dynamically enriched from `/v1/models`):
   - **Model (`chat_model`) — Base Instance Models (input / output per 1K tokens incl. VAT):**
-    - `yandexgpt-5.1` — **YandexGPT Pro 5.1** (`0.80 / 0.80 RUB`, 32k — flagship for smart home control);
-    - `aliceai-llm-flash` — **Alice AI LLM Flash** (`0.10 / 0.20 RUB`, 64k — ultra-fast & affordable conversational model);
+    - `aliceai-llm-flash` — **Alice AI LLM Flash** (`0.10 / 0.20 RUB`, 64k — recommended default for `Conversation`: ultra-fast & natural voice dialogue, no `100`-tool MCP cap);
     - `aliceai-llm` — **Alice AI LLM** (`0.50 / 1.20 RUB`, 128k — natural dialogue);
-    - `deepseek-v4.1-flash` — **DeepSeek V4.1 Flash** (`0.30 / 0.50 RUB`, **1M context** — ideal for agents & MCP);
-    - `qwen3.6-35b-a3b` — **Qwen3.6 35B Vision** (`0.20 / 0.30 RUB`, 256k — multimodal camera/image analysis & structured answers);
-    - `yandexgpt-5-pro` — **YandexGPT Pro 5** (`1.20 / 1.20 RUB`, 32k), plus legacy aliases and any custom model URI.
-  - **Reasoning mode (`reasoning_effort`):** `none`, `low`, `medium`, `high` — chain-of-thought reasoning depth for `Qwen3.6`, `DeepSeek V4.1`, and `Alice AI LLM`.
+    - `qwen4-35b-a3b` — **Qwen4 35B A3B `[📷 Vision]`** (`0.10 / 0.30 RUB`, **1M context** — recommended default for `AI Task` & `AI Task evaluate`, primary multimodal camera/image model);
+    - `deepseek-v4.1-flash` — **DeepSeek V4.1 Flash `[📷 Vision]`** (`0.30 / 0.50 RUB`, **1M context** — ideal for agents & MCP);
+    - `glm-5.4` — **GLM 5.4** (`0.60 / 1.20 RUB`, 256k — reasoning & long context);
+    - `yandexgpt-5.1` — **YandexGPT Pro 5.1** (`0.80 / 0.80 RUB`, 32k, up to `100` tools);
+    - `qwen3.6-35b-a3b` — **Qwen3.6 35B `[📷 Vision, until 29.01.2027]`** (`0.20 / 0.30 RUB`, 256k);
+    - `yandexgpt-5-pro` — **YandexGPT Pro 5** (`1.20 / 1.20 RUB`, 32k, up to `100` tools), plus any active custom model from `/v1/models`.
+  - **Reasoning mode (`reasoning_effort`):** `none`, `low`, `medium`, `high` — chain-of-thought reasoning depth for `Qwen4`, `Qwen3.6`, `DeepSeek V4.1`, `GLM 5.4`, and `Alice AI LLM`.
   - **Temperature & Max Tokens.**
 
 <p align="center">
@@ -196,7 +199,7 @@ Each of the 6 sub-services automatically provides persistent diagnostic sensors 
 ## 🎨 Using AI Task (Image Generation, Structured Data, Vision & `Evaluate`)
 
 The integration provides three dedicated `ai_task` entities — you can assign them system-wide in **[AI Suggestions (`✨`)](#ai-suggestions)** as well as call them directly in automations and scripts:
-- **`Yandex AI Task`** (`ai_task.yandex_ai_task`) — text & structured JSON generation (`ai_task.generate_data`) via **YandexGPT Pro 5.1**, plus multimodal camera/image analysis via **Qwen3.6 35B Vision (`qwen3.6-35b-a3b/latest`)**.
+- **`Yandex AI Task`** (`ai_task.yandex_ai_task`) — text & structured JSON generation (`ai_task.generate_data`) plus multimodal camera/image analysis by default via **Qwen4 35B A3B `[📷 Vision]` (`qwen4-35b-a3b/latest`)**.
 - **`Yandex AI Task image`** (`ai_task.yandex_ai_task_image`) — image generation (`ai_task.generate_image`) via **Alice AI ART (`aliceai-image-art-3.0`)**.
 - **`Yandex AI Task evaluate`** (`ai_task.yandex_ai_task_evaluate`) — typed question evaluation (`ai_task.evaluate`, `temperature = 0.0`).
 
@@ -224,7 +227,7 @@ response_variable: summary
 
 ### Example 3: Camera & Image Vision Analysis (`ai_task.generate_data` + `attachments`)
 
-`Yandex AI Task` supports `SUPPORT_ATTACHMENTS` and automatically analyzes attached camera snapshots or images using **`qwen3.6-35b-a3b`**:
+`Yandex AI Task` supports `SUPPORT_ATTACHMENTS` and natively analyzes attached camera snapshots or images using **`qwen4-35b-a3b/latest`**:
 
 ```yaml
 action: ai_task.generate_data
@@ -250,9 +253,9 @@ All 3 Home Assistant question types are supported and can be mixed in a single c
 - **`score`** — ordered levels from `criteria` (`0 .. N-1`), returning expected level index (`score`) and `probabilities`.
 
 **Model selection (⚙️ subentry settings):**
-- **Default (`yandexgpt-5.1/latest`)** — text/JSON states use `YandexGPT Pro 5.1`; camera attachments automatically switch to `Qwen3.6 35B Vision`.
-- **`qwen3.6-35b-a3b/latest`** — recommended when `Evaluate` is primarily used for camera checks (`0.20 / 0.30 RUB` per 1K — 3–4x cheaper).
-- **`deepseek-v4.1-flash/latest`** — for large JSON logs and long text payloads (`1M` context).
+- **Default (`qwen4-35b-a3b/latest`)** — recommended `Qwen4 35B A3B [📷 Vision]` (`0.10 / 0.30 RUB` per 1K, `1M` context) natively evaluates both text/JSON states and camera `attachments` at minimal cost.
+- **`deepseek-v4.1-flash/latest`** — alternative Vision model for complex JSON logs and long text payloads (`1M` context).
+- If a text-only model is manually selected, camera `attachments` automatically switch to `Qwen4 35B A3B`.
 
 #### Automation Example: Check Front Door Delivery & Show Notification
 
@@ -326,11 +329,10 @@ Both **Web Search** and **Reverse Image Search** require the **`search-api.webSe
 
 ### 3. Model Requirements (Especially for Reverse Image Search!)
 
-* **For Text Web Search (`Web Search`):** works with any model that supports **Function Calling (`tools`)**: `yandexgpt-5.1/latest` *(default)*, ultra-fast `aliceai-llm-flash/latest`, `aliceai-llm/latest`, `deepseek-v4.1-flash/latest`, `qwen3.6-35b-a3b/latest`.
-* **For Photo Analysis & Reverse Image Search (`Reverse Image Search`):** requires a multimodal model that supports **both image inputs (`Vision`) AND Function Calling (`tools`)** simultaneously:
-  * ✅ **Recommended Model — `Qwen3.6 35B Vision` (`qwen3.6-35b-a3b/latest`, `0.20 / 0.30 RUB` per 1K, 256k context):** natively inspects the photo, decides when to call `yandex_image_search`, cross-checks Yandex Images results against your photo, and delivers an accurate answer (multimodal `deepseek-v4.1-flash/latest` is also supported).
-  * ✅ **Automatic Vision Model Switching:** if you keep **"Recommended model settings" = On** (`yandexgpt-5.1/latest`) or select a text-only model (`aliceai-llm-flash/latest`, `aliceai-llm/latest`, `yandexgpt-5-pro/latest`), the integration **automatically switches** any turn containing an image to **`qwen3.6-35b-a3b/latest`**, while keeping your chosen model for regular text turns!
-  * ⚠️ **Important Limitation of `Gemma 3 27B Vision` (`gemma-3-27b-it/latest`):** this `[legacy]` model only describes images as plain text and **does NOT support Function Calling (`tools`)** in Yandex AI Studio. Do **not** select `Gemma 3` on agents where *Reverse Image Search*, *Web Search*, or *AI tools* are enabled — use **`Qwen3.6 35B Vision` (`qwen3.6-35b-a3b/latest`)** instead.
+* **For Text Web Search (`Web Search`):** works with any model that supports **Function Calling (`tools`)**: ultra-fast `aliceai-llm-flash/latest` *(default for `Conversation`)*, `aliceai-llm/latest`, `qwen4-35b-a3b/latest`, `deepseek-v4.1-flash/latest`, `glm-5.4/latest`, `yandexgpt-5.1/latest`.
+* **For Photo Analysis & Reverse Image Search (`Reverse Image Search`):** requires a multimodal model that supports **both image inputs (`[📷 Vision]`) AND Function Calling (`tools`)** simultaneously:
+  * ✅ **Recommended Model — `Qwen4 35B A3B [📷 Vision]` (`qwen4-35b-a3b/latest`, `0.10 / 0.30 RUB` per 1K, `1M` context):** natively inspects the photo, decides when to call `yandex_image_search`, cross-checks Yandex Images results against your photo, and delivers an accurate answer (multimodal `deepseek-v4.1-flash/latest` and `qwen3.6-35b-a3b/latest` are also supported).
+  * ✅ **Automatic Vision Model Switching:** if you keep **"Recommended model settings" = On** (`aliceai-llm-flash/latest`) on a `Conversation` agent or select a text-only model (`aliceai-llm/latest`, `glm-5.4/latest`, `yandexgpt-5.1/latest`, `yandexgpt-5-pro/latest`), the integration **automatically switches** any turn containing an image to **`qwen4-35b-a3b/latest`**, while keeping your chosen model for regular text turns!
 
 ### 4. Step-by-Step `Conversation` Agent Setup for Search & Smart Camera
 
@@ -343,11 +345,11 @@ Using `Subentries`, the recommended best practice is to split smart-home voice c
    - Click the gear icon ⚙️ next to the new agent:
    - **AI tools:** clear all selections (for a safe family/group chatbot without switch access) or keep `Device control` if you want device control from chat;
    - **Web Search (Yandex Search — text):** turn **On**;
-   - **Reverse Image Search (Yandex Images — Smart Camera):** turn **On** *(to identify plants, products, and parts via Yandex Images)* or keep **Off** *(if you only want `Qwen3.6 Vision` to read meters/receipts locally)*;
-   - **Recommended model settings:** keep **On** (automatic `Qwen3.6 Vision` fallback on photo turns) or uncheck and explicitly select **`Qwen3.6 35B Vision` (`qwen3.6-35b-a3b/latest`)** as the primary chatbot model.
+   - **Reverse Image Search (Yandex Images — Smart Camera):** turn **On** *(to identify plants, products, and parts via Yandex Images)* or keep **Off** *(if you only want `Qwen4 35B A3B` to read meters/receipts locally)*;
+   - **Recommended model settings:** keep **On** (automatic `Qwen4 35B A3B` fallback on photo turns) or uncheck and explicitly select **`Qwen4 35B A3B [📷 Vision]` (`qwen4-35b-a3b/latest`)** as the primary chatbot model.
 3. **Passing Photos to `conversation.process`:**
    - Append **`[image: <URL_or_local_path>]`** to the `text` field in your automation (supports `https://...` VKontakte photo URLs as well as local files in `/config`, `/media`, `/share`, `/tmp` downloaded via `telegram_bot.download_file`).
-   - The integration automatically downloads the image, normalizes it to `JPEG <= 2.5 MB`, passes it to `Qwen3.6 35B Vision`, and preserves dialogue context via `conversation_id` so users can ask natural follow-up questions about the identified object!
+   - The integration automatically downloads the image, normalizes it to `JPEG <= 2.5 MB`, passes it to `Qwen4 35B A3B`, and preserves dialogue context via `conversation_id` so users can ask natural follow-up questions about the identified object!
 
 <p align="center">
   <img width="380" alt="Yandex Web Search example — live weather" src="images/assist_web_search_weather.png" />
@@ -367,10 +369,10 @@ All ready-to-import YAML automations (**100% compatible with Home Assistant's Vi
 | Example File (EN / RU) | Description |
 | :--- | :--- |
 | 📄 **[`examples/en/vk_chatbot.yaml`](examples/en/vk_chatbot.yaml)** / **[`ru`](examples/vk_chatbot.yaml)** | **VKontakte AI Chatbot** ([VK Notify](https://github.com/Eugen417/ha_vk_notify_plus)): natural 1-on-1 DM chat + `Bot190` wake word in group chats, text, voice (`transcript`), and photo attachments (`[image: <url>]`) with multi-turn memory. |
-| 📄 **[`examples/en/vk_camera_vision.yaml`](examples/en/vk_camera_vision.yaml)** / **[`ru`](examples/vk_camera_vision.yaml)** | **VKontakte `/camera` Command**: captures a camera snapshot and sends an AI scene report via `Qwen3.6 35B Vision`. |
+| 📄 **[`examples/en/vk_camera_vision.yaml`](examples/en/vk_camera_vision.yaml)** / **[`ru`](examples/vk_camera_vision.yaml)** | **VKontakte `/camera` Command**: captures a camera snapshot and sends an AI scene report via `Qwen4 35B A3B`. |
 | 📄 **[`examples/en/telegram_chatbot.yaml`](examples/en/telegram_chatbot.yaml)** / **[`ru`](examples/telegram_chatbot.yaml)** | **Telegram AI Chatbot** (`telegram_bot`, HA 2026+ schema): replies immediately in DMs (`chat_id > 0`) and on `Bot190` wake word in groups (`chat_id < 0`), supports text & photos (`telegram_bot.download_file`) and `typing` indicator. |
 | 📄 **[`examples/en/ai_task_examples.yaml`](examples/en/ai_task_examples.yaml)** / **[`ru`](examples/ai_task_examples.yaml)** | Action snippets for `ai_task.generate_image` (*Alice AI ART*), `ai_task.generate_data` (summaries & camera Vision), and `ai_task.evaluate`. |
-| 📖 **[`examples/README.en.md`](examples/README.en.md)** / **[`README.md`](examples/README.md)** | 1-minute UI setup guide, model selection tips, and photo privacy controls (`Qwen3.6 Vision` only vs `Reverse Image Search`). |
+| 📖 **[`examples/README.en.md`](examples/README.en.md)** / **[`README.md`](examples/README.md)** | 1-minute UI setup guide, model selection tips, and photo privacy controls (`Qwen4 35B A3B` only vs `Reverse Image Search`). |
 
 ---
 
